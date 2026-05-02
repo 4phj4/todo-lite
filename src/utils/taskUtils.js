@@ -21,6 +21,7 @@ export function createTask(
     createdAt: new Date().toISOString(),
     completedAt: null,
     dueDate: dueDate || null,
+    dueTime: null,
     priority: normalizePriority(priority),
     listId: listId || DEFAULT_LIST_ID
   };
@@ -34,6 +35,7 @@ export function normalizeTask(task, defaultListId = DEFAULT_LIST_ID) {
     createdAt: task.createdAt || new Date().toISOString(),
     completedAt: task.completedAt || null,
     dueDate: typeof task.dueDate === "string" && task.dueDate ? task.dueDate : null,
+    dueTime: typeof task.dueTime === "string" && task.dueTime ? task.dueTime : null,
     priority: normalizePriority(task.priority),
     listId: typeof task.listId === "string" && task.listId ? task.listId : defaultListId
   };

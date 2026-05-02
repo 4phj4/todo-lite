@@ -8,6 +8,7 @@ export function TaskList({
   onCompleteTask,
   onDeleteTask,
   onUpdateTaskDueDate,
+  onUpdateTaskDueTime,
   onUpdateTaskTitle
 }) {
   if (tasks.length === 0) {
@@ -29,6 +30,7 @@ export function TaskList({
           onCompleteTask={onCompleteTask}
           onDeleteTask={onDeleteTask}
           onUpdateTaskDueDate={onUpdateTaskDueDate}
+          onUpdateTaskDueTime={onUpdateTaskDueTime}
           onUpdateTaskTitle={onUpdateTaskTitle}
         />
       ))}

@@ -118,6 +118,19 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     );
   }
 
+  function updateTaskDueTime(id, dueTime) {
+    setTasks((prevTasks) =>
+      prevTasks.map((task) =>
+        task.id === id
+          ? {
+              ...task,
+              dueTime: dueTime || null
+            }
+          : task
+      )
+    );
+  }
+
   function updateTaskTitle(id, title) {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
@@ -146,6 +159,7 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     completeTask,
     deleteTask,
     updateTaskDueDate,
+    updateTaskDueTime,
     updateTaskTitle,
     getTasksByListId
   };

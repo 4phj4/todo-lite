@@ -18,6 +18,7 @@ const VIEW = {
 export default function App() {
   const [currentView, setCurrentView] = useState(VIEW.ALL);
   const [selectedListId, setSelectedListId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const { lists, addList } = useLists();
   const defaultList = lists.find((list) => list.id === DEFAULT_LIST_ID) || lists[0];
   const defaultListId = defaultList?.id || DEFAULT_LIST_ID;
@@ -32,6 +33,7 @@ export default function App() {
     completeTask,
     deleteTask,
     updateTaskDueDate,
+    updateTaskDueTime,
     updateTaskTitle,
     getTasksByListId
   } = useTasks(defaultListId);
@@ -43,6 +45,16 @@ export default function App() {
     completedTasks,
     selectedListTasks: selectedListId ? getTasksByListId(selectedListId) : []
   });
+  const filteredTasks = filterTasksBySearch(visibleTasks, searchQuery);
+  const filteredTodayTasks = filterTasksBySearch(todayTasks, searchQuery);
+  const filteredOverdueTasks = filterTasksBySearch(overdueTasks, searchQuery);
+  const filteredNextSevenDayGroups = filterDateGroupsBySearch(
+    nextSevenDayGroups,
+    searchQuery
+  );
+  const emptySearchMessage = searchQuery.trim()
+    ? "No matching tasks."
+    : undefined;
   const viewTitle = getViewTitle(currentView, selectedList);
 
   function changeView(view) {
@@ -72,6 +84,16 @@ export default function App() {
 
         <StatsBar stats={taskStats} />
 
+        <label className="task-search">
+          <span className="task-search-label">Search tasks</span>
+          <input
+            type="search"
+            value={searchQuery}
+            placeholder="Search tasks"
+            onChange={(event) => setSearchQuery(event.target.value)}
+          />
+        </label>
+
         {currentView === VIEW.ALL ? (
           <TaskInput
             lists={lists}
@@ -85,12 +107,13 @@ export default function App() {
             <section className="task-section" aria-labelledby="today-section-title">
               <h3 id="today-section-title">Today</h3>
               <TaskList
-                tasks={todayTasks}
+                tasks={filteredTodayTasks}
                 view={currentView}
-                emptyMessage="No tasks due today."
+                emptyMessage={emptySearchMessage || "No tasks due today."}
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
+                onUpdateTaskDueTime={updateTaskDueTime}
                 onUpdateTaskTitle={updateTaskTitle}
                 lists={lists}
               />
@@ -99,12 +122,13 @@ export default function App() {
             <section className="task-section task-section-overdue" aria-labelledby="overdue-section-title">
               <h3 id="overdue-section-title">Overdue</h3>
               <TaskList
-                tasks={overdueTasks}
+                tasks={filteredOverdueTasks}
                 view={currentView}
-                emptyMessage="No overdue tasks."
+                emptyMessage={emptySearchMessage || "No overdue tasks."}
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
+                onUpdateTaskDueTime={updateTaskDueTime}
                 onUpdateTaskTitle={updateTaskTitle}
                 lists={lists}
               />
@@ -112,8 +136,8 @@ export default function App() {
           </div>
         ) : currentView === VIEW.NEXT_SEVEN ? (
           <div className="date-group-sections">
-            {nextSevenDayGroups.length > 0 ? (
-              nextSevenDayGroups.map((group) => (
+            {filteredNextSevenDayGroups.length > 0 ? (
+              filteredNextSevenDayGroups.map((group) => (
                 <section
                   className="task-section"
                   aria-labelledby={`date-section-${group.date}`}
@@ -128,6 +152,7 @@ export default function App() {
                     onCompleteTask={completeTask}
                     onDeleteTask={deleteTask}
                     onUpdateTaskDueDate={updateTaskDueDate}
+                    onUpdateTaskDueTime={updateTaskDueTime}
                     onUpdateTaskTitle={updateTaskTitle}
                     lists={lists}
                   />
@@ -137,10 +162,13 @@ export default function App() {
               <TaskList
                 tasks={[]}
                 view={currentView}
-                emptyMessage="No tasks due in the next 7 days."
+                emptyMessage={
+                  emptySearchMessage || "No tasks due in the next 7 days."
+                }
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
+                onUpdateTaskDueTime={updateTaskDueTime}
                 onUpdateTaskTitle={updateTaskTitle}
                 lists={lists}
               />
@@ -148,14 +176,16 @@ export default function App() {
           </div>
         ) : (
           <TaskList
-            tasks={visibleTasks}
+            tasks={filteredTasks}
             view={currentView}
             emptyMessage={
-              currentView === VIEW.LIST ? "No tasks in this list yet." : undefined
+              emptySearchMessage ||
+              (currentView === VIEW.LIST ? "No tasks in this list yet." : undefined)
             }
             onCompleteTask={completeTask}
             onDeleteTask={deleteTask}
             onUpdateTaskDueDate={updateTaskDueDate}
+            onUpdateTaskDueTime={updateTaskDueTime}
             onUpdateTaskTitle={updateTaskTitle}
             lists={lists}
           />
@@ -199,6 +229,27 @@ function getViewTitle(currentView, selectedList) {
   }
 
   return "All";
+}
+
+function filterTasksBySearch(tasks, searchQuery) {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  if (!normalizedQuery) {
+    return tasks;
+  }
+
+  return tasks.filter((task) =>
+    task.title.toLowerCase().includes(normalizedQuery)
+  );
+}
+
+function filterDateGroupsBySearch(groups, searchQuery) {
+  return groups
+    .map((group) => ({
+      ...group,
+      tasks: filterTasksBySearch(group.tasks, searchQuery)
+    }))
+    .filter((group) => group.tasks.length > 0);
 }
 
 function formatDisplayDate(value) {

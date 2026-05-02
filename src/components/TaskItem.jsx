@@ -7,9 +7,11 @@ export function TaskItem({
   onCompleteTask,
   onDeleteTask,
   onUpdateTaskDueDate,
+  onUpdateTaskDueTime,
   onUpdateTaskTitle
 }) {
   const isCompletedView = view === "completed";
+  const isTodayView = view === "today";
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
 
@@ -75,7 +77,7 @@ export function TaskItem({
           <p className="task-title">{task.title}</p>
         )}
         {task.dueDate ? (
-          <p className="task-meta">截止时间{formatDate(task.dueDate)}</p>
+          <p className="task-meta">截止时间{formatDueDateTime(task)}</p>
         ) : null}
         <p className={`task-priority task-priority-${task.priority}`}>
           优先级{formatPriority(task.priority)}
@@ -96,15 +98,27 @@ export function TaskItem({
             Edit
           </button>
         ) : null}
-        <input
-          className="task-date-input"
-          type="date"
-          aria-label={`Edit due date for ${task.title}`}
-          value={task.dueDate || ""}
-          onChange={(event) =>
-            onUpdateTaskDueDate(task.id, event.target.value || null)
-          }
-        />
+        {isTodayView ? (
+          <input
+            className="task-date-input"
+            type="time"
+            aria-label={`Edit due time for ${task.title}`}
+            value={task.dueTime || ""}
+            onChange={(event) =>
+              onUpdateTaskDueTime(task.id, event.target.value || null)
+            }
+          />
+        ) : (
+          <input
+            className="task-date-input"
+            type="date"
+            aria-label={`Edit due date for ${task.title}`}
+            value={task.dueDate || ""}
+            onChange={(event) =>
+              onUpdateTaskDueDate(task.id, event.target.value || null)
+            }
+          />
+        )}
         {!isCompletedView ? (
           <button
             className="task-action-button"
@@ -142,6 +156,12 @@ function formatDate(value) {
   const paddedDay = String(day).padStart(2, "0");
 
   return `${year}/${paddedMonth}/${paddedDay}`;
+}
+
+function formatDueDateTime(task) {
+  const date = formatDate(task.dueDate);
+
+  return task.dueTime ? `${date} ${task.dueTime}` : date;
 }
 
 function formatPriority(priority) {
