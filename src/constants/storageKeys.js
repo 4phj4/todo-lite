@@ -1,0 +1,4 @@
+export const STORAGE_KEYS = {
+  TASKS: "todo_lite_tasks",
+  LISTS: "todo_lite_lists"
+};
