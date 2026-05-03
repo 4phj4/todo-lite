@@ -505,24 +505,25 @@ button:disabled:hover {
 
 .goal-input {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(130px, 1fr) minmax(120px, 0.8fr) 112px 132px 132px 40px;
+  gap: 8px;
   margin-bottom: 16px;
 }
 
 .goal-input input,
 .goal-input select {
   min-width: 0;
-  min-height: 42px;
+  min-height: 38px;
   border: 1px solid #cfd7e3;
   border-radius: 8px;
   background: #ffffff;
   color: #1f2937;
-  padding: 0 12px;
+  padding: 0 10px;
 }
 
 .goal-input button {
-  min-height: 42px;
+  min-width: 40px;
+  min-height: 38px;
   border: 1px solid #b7c8db;
   border-radius: 8px;
   background: #e8f0f8;
@@ -680,9 +681,9 @@ button:disabled:hover {
 
 .goal-progress-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin: 16px 0 0;
+  margin: 0;
 }
 
 .goal-progress-list div {
@@ -771,14 +772,14 @@ button:disabled:hover {
 
 .goal-task-input {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
 .goal-task-input input {
   min-width: 0;
-  min-height: 40px;
+  min-height: 36px;
   border: 1px solid #cfd7e3;
   border-radius: 8px;
   background: #ffffff;
@@ -787,7 +788,8 @@ button:disabled:hover {
 }
 
 .goal-task-input button {
-  min-height: 40px;
+  min-width: 40px;
+  min-height: 36px;
   border: 1px solid #b7c8db;
   border-radius: 8px;
   background: #e8f0f8;
@@ -808,19 +810,11 @@ button:disabled:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
-  align-items: start;
+  align-items: center;
   border: 1px solid #e4e7ec;
   border-radius: 8px;
   background: #ffffff;
-  padding: 12px;
-}
-
-.goal-task-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  align-items: center;
+  padding: 10px 12px;
 }
 
 .goal-task-title {
@@ -829,6 +823,78 @@ button:disabled:hover {
   font-size: 14px;
   line-height: 1.45;
   font-weight: 700;
+}
+
+.goal-task-menu-wrap {
+  position: relative;
+}
+
+.goal-task-menu-button {
+  min-width: 32px;
+  min-height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #667085;
+  padding: 0;
+  font-weight: 700;
+}
+
+.goal-task-menu-button:hover {
+  border-color: #b7c8db;
+  background: #e8f0f8;
+}
+
+.goal-task-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  min-width: 168px;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  box-shadow: 0 12px 24px rgb(16 24 40 / 12%);
+}
+
+.goal-task-menu button,
+.goal-task-menu input {
+  min-height: 34px;
+}
+
+.goal-task-menu button {
+  border: 1px solid #b7c8db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  padding: 0 10px;
+  font-weight: 700;
+}
+
+.goal-task-menu label {
+  display: grid;
+  gap: 6px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.goal-task-menu input {
+  width: 100%;
+  border: 1px solid #cfd7e3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2937;
+  padding: 0 8px;
+}
+
+.goal-task-menu-delete {
+  border-color: #efc6c0 !important;
+  color: #9f2a1d !important;
 }
 
 .goal-task-empty {

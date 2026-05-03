@@ -11,6 +11,7 @@ export function GoalBoard({
   onAddGoalTask,
   onCompleteTask,
   onDeleteTask,
+  onUpdateTaskDueDate,
   getTasksByGoalId
 }) {
   return (
@@ -72,6 +73,7 @@ export function GoalBoard({
                             onAddGoalTask={onAddGoalTask}
                             onCompleteTask={onCompleteTask}
                             onDeleteTask={onDeleteTask}
+                            onUpdateTaskDueDate={onUpdateTaskDueDate}
                           />
                         ) : null}
                       </article>

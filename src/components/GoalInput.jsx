@@ -69,7 +69,9 @@ export function GoalInput({ onAddGoal }) {
         value={endDate}
         onChange={(event) => setEndDate(event.target.value)}
       />
-      <button type="submit">Add goal</button>
+      <button type="submit" aria-label="Add goal">
+        +
+      </button>
     </form>
   );
 }

@@ -228,6 +228,7 @@ export default function App() {
           onAddGoalTask={addGoalTask}
           onCompleteTask={completeTask}
           onDeleteTask={deleteTask}
+          onUpdateTaskDueDate={updateTaskDueDate}
           getTasksByGoalId={getTasksByGoalId}
         />
       )}
