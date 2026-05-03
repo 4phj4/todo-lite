@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { GoalDetail } from "./components/GoalDetail.jsx";
+import { GoalInput } from "./components/GoalInput.jsx";
+import { GoalList } from "./components/GoalList.jsx";
 import { Layout } from "./components/Layout.jsx";
 import { StatsBar } from "./components/StatsBar.jsx";
 import { TaskInput } from "./components/TaskInput.jsx";
 import { TaskList } from "./components/TaskList.jsx";
+import { useGoals } from "./hooks/useGoals.js";
 import { useLists } from "./hooks/useLists.js";
 import { useTasks } from "./hooks/useTasks.js";
 import { DEFAULT_LIST_ID } from "./utils/listUtils.js";
@@ -12,17 +16,21 @@ const VIEW = {
   NEXT_SEVEN: "nextSeven",
   ALL: "all",
   COMPLETED: "completed",
+  SEARCH: "search",
   LIST: "list"
 };
 
 export default function App() {
   const [currentView, setCurrentView] = useState(VIEW.ALL);
   const [selectedListId, setSelectedListId] = useState(null);
+  const [selectedGoalId, setSelectedGoalId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const { goals, addGoal } = useGoals();
   const { lists, addList } = useLists();
   const defaultList = lists.find((list) => list.id === DEFAULT_LIST_ID) || lists[0];
   const defaultListId = defaultList?.id || DEFAULT_LIST_ID;
   const {
+    tasks,
     todayTasks,
     overdueTasks,
     nextSevenDayGroups,
@@ -45,16 +53,9 @@ export default function App() {
     completedTasks,
     selectedListTasks: selectedListId ? getTasksByListId(selectedListId) : []
   });
-  const filteredTasks = filterTasksBySearch(visibleTasks, searchQuery);
-  const filteredTodayTasks = filterTasksBySearch(todayTasks, searchQuery);
-  const filteredOverdueTasks = filterTasksBySearch(overdueTasks, searchQuery);
-  const filteredNextSevenDayGroups = filterDateGroupsBySearch(
-    nextSevenDayGroups,
-    searchQuery
-  );
-  const emptySearchMessage = searchQuery.trim()
-    ? "No matching tasks."
-    : undefined;
+  const isSearching = Boolean(searchQuery.trim());
+  const searchResults = filterTasksBySearch(tasks, searchQuery);
+  const selectedGoal = goals.find((goal) => goal.id === selectedGoalId);
   const viewTitle = getViewTitle(currentView, selectedList);
 
   function changeView(view) {
@@ -102,14 +103,26 @@ export default function App() {
           />
         ) : null}
 
-        {currentView === VIEW.TODAY ? (
+        {isSearching ? (
+          <TaskList
+            tasks={searchResults}
+            view={VIEW.SEARCH}
+            emptyMessage="No matching tasks."
+            onCompleteTask={completeTask}
+            onDeleteTask={deleteTask}
+            onUpdateTaskDueDate={updateTaskDueDate}
+            onUpdateTaskDueTime={updateTaskDueTime}
+            onUpdateTaskTitle={updateTaskTitle}
+            lists={lists}
+          />
+        ) : currentView === VIEW.TODAY ? (
           <div className="today-sections">
             <section className="task-section" aria-labelledby="today-section-title">
               <h3 id="today-section-title">Today</h3>
               <TaskList
-                tasks={filteredTodayTasks}
+                tasks={todayTasks}
                 view={currentView}
-                emptyMessage={emptySearchMessage || "No tasks due today."}
+                emptyMessage={getEmptyStateMessage("today")}
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
@@ -122,9 +135,9 @@ export default function App() {
             <section className="task-section task-section-overdue" aria-labelledby="overdue-section-title">
               <h3 id="overdue-section-title">Overdue</h3>
               <TaskList
-                tasks={filteredOverdueTasks}
+                tasks={overdueTasks}
                 view={currentView}
-                emptyMessage={emptySearchMessage || "No overdue tasks."}
+                emptyMessage={getEmptyStateMessage("overdue")}
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
@@ -136,8 +149,8 @@ export default function App() {
           </div>
         ) : currentView === VIEW.NEXT_SEVEN ? (
           <div className="date-group-sections">
-            {filteredNextSevenDayGroups.length > 0 ? (
-              filteredNextSevenDayGroups.map((group) => (
+            {nextSevenDayGroups.length > 0 ? (
+              nextSevenDayGroups.map((group) => (
                 <section
                   className="task-section"
                   aria-labelledby={`date-section-${group.date}`}
@@ -162,9 +175,7 @@ export default function App() {
               <TaskList
                 tasks={[]}
                 view={currentView}
-                emptyMessage={
-                  emptySearchMessage || "No tasks due in the next 7 days."
-                }
+                emptyMessage={getEmptyStateMessage("nextSeven")}
                 onCompleteTask={completeTask}
                 onDeleteTask={deleteTask}
                 onUpdateTaskDueDate={updateTaskDueDate}
@@ -176,12 +187,9 @@ export default function App() {
           </div>
         ) : (
           <TaskList
-            tasks={filteredTasks}
+            tasks={visibleTasks}
             view={currentView}
-            emptyMessage={
-              emptySearchMessage ||
-              (currentView === VIEW.LIST ? "No tasks in this list yet." : undefined)
-            }
+            emptyMessage={getEmptyStateMessage(currentView)}
             onCompleteTask={completeTask}
             onDeleteTask={deleteTask}
             onUpdateTaskDueDate={updateTaskDueDate}
@@ -190,6 +198,20 @@ export default function App() {
             lists={lists}
           />
         )}
+
+        <section className="goals-section" aria-labelledby="goals-title">
+          <div className="goals-header">
+            <p className="workspace-label">Long-term planning</p>
+            <h2 id="goals-title">Goals</h2>
+          </div>
+          <GoalInput onAddGoal={addGoal} />
+          <GoalList
+            goals={goals}
+            selectedGoalId={selectedGoalId}
+            onSelectGoal={setSelectedGoalId}
+          />
+          <GoalDetail goal={selectedGoal} />
+        </section>
       </section>
     </Layout>
   );
@@ -231,6 +253,19 @@ function getViewTitle(currentView, selectedList) {
   return "All";
 }
 
+function getEmptyStateMessage(view) {
+  const messages = {
+    [VIEW.ALL]: "No open tasks yet. Add one to get started.",
+    [VIEW.TODAY]: "No tasks due today.",
+    overdue: "No overdue tasks.",
+    [VIEW.NEXT_SEVEN]: "No tasks due in the next 7 days.",
+    [VIEW.COMPLETED]: "No completed tasks yet.",
+    [VIEW.LIST]: "No tasks in this list yet."
+  };
+
+  return messages[view] || "No tasks yet.";
+}
+
 function filterTasksBySearch(tasks, searchQuery) {
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -241,15 +276,6 @@ function filterTasksBySearch(tasks, searchQuery) {
   return tasks.filter((task) =>
     task.title.toLowerCase().includes(normalizedQuery)
   );
-}
-
-function filterDateGroupsBySearch(groups, searchQuery) {
-  return groups
-    .map((group) => ({
-      ...group,
-      tasks: filterTasksBySearch(group.tasks, searchQuery)
-    }))
-    .filter((group) => group.tasks.length > 0);
 }
 
 function formatDisplayDate(value) {

@@ -10,7 +10,7 @@ export function TaskItem({
   onUpdateTaskDueTime,
   onUpdateTaskTitle
 }) {
-  const isCompletedView = view === "completed";
+  const isCompletedTask = task.status === "completed";
   const isTodayView = view === "today";
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
@@ -83,7 +83,7 @@ export function TaskItem({
           优先级{formatPriority(task.priority)}
         </p>
         <p className="task-meta">清单 {getListName(lists, task.listId)}</p>
-        {isCompletedView && task.completedAt ? (
+        {isCompletedTask && task.completedAt ? (
           <p className="task-meta">Completed at {formatDateTime(task.completedAt)}</p>
         ) : null}
       </div>
@@ -119,7 +119,7 @@ export function TaskItem({
             }
           />
         )}
-        {!isCompletedView ? (
+        {!isCompletedTask ? (
           <button
             className="task-action-button"
             type="button"
