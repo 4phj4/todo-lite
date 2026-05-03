@@ -9,6 +9,8 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
     );
   }
 
+  const progress = getGoalProgress(goal, goalTasks);
+
   return (
     <article className="goal-detail" aria-labelledby="goal-detail-title">
       <div className="goal-detail-header">
@@ -42,6 +44,25 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
         </div>
       </dl>
 
+      <dl className="goal-progress-list" aria-label="Goal progress">
+        <div>
+          <dt>Total tasks</dt>
+          <dd>{progress.totalTasks}</dd>
+        </div>
+        <div>
+          <dt>Completed</dt>
+          <dd>{progress.completedTasks}</dd>
+        </div>
+        <div>
+          <dt>Completion</dt>
+          <dd>{progress.completionPercent}%</dd>
+        </div>
+        <div>
+          <dt>Current day</dt>
+          <dd>{progress.currentDay ? `Day ${progress.currentDay}` : "Not set"}</dd>
+        </div>
+      </dl>
+
       <section className="goal-task-section" aria-labelledby="goal-tasks-title">
         <h4 id="goal-tasks-title">Goal tasks</h4>
         <GoalTaskInput goal={goal} onAddGoalTask={onAddGoalTask} />
@@ -68,6 +89,35 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
       </section>
     </article>
   );
+}
+
+function getGoalProgress(goal, goalTasks) {
+  const totalTasks = goalTasks.length;
+  const completedTasks = goalTasks.filter(
+    (task) => task.status === "completed"
+  ).length;
+  const completionPercent =
+    totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+
+  return {
+    totalTasks,
+    completedTasks,
+    completionPercent,
+    currentDay: getCurrentDay(goal.startDate)
+  };
+}
+
+function getCurrentDay(startDate) {
+  if (!startDate) return null;
+
+  const start = new Date(`${startDate}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const oneDay = 24 * 60 * 60 * 1000;
+  const diff = Math.floor((today - start) / oneDay) + 1;
+
+  return Math.max(diff, 1);
 }
 
 function formatDate(value) {
