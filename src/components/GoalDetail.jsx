@@ -1,4 +1,6 @@
-export function GoalDetail({ goal }) {
+import { GoalTaskInput } from "./GoalTaskInput.jsx";
+
+export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
   if (!goal) {
     return (
       <div className="goal-detail-empty">
@@ -39,6 +41,31 @@ export function GoalDetail({ goal }) {
           <dd>{formatDateTime(goal.createdAt)}</dd>
         </div>
       </dl>
+
+      <section className="goal-task-section" aria-labelledby="goal-tasks-title">
+        <h4 id="goal-tasks-title">Goal tasks</h4>
+        <GoalTaskInput goal={goal} onAddGoalTask={onAddGoalTask} />
+        {goalTasks.length > 0 ? (
+          <ul className="goal-task-list" aria-label={`${goal.title} tasks`}>
+            {goalTasks.map((task) => (
+              <li className="goal-task-item" key={task.id}>
+                <div>
+                  <p className="goal-task-title">{task.title}</p>
+                  <p className="goal-meta">
+                    Day {task.dayIndex || "-"} · Due{" "}
+                    {task.dueDate ? formatDate(task.dueDate) : "Not set"}
+                  </p>
+                </div>
+                <span className="goal-status">{formatStatus(task.status)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="goal-task-empty">
+            <p>No tasks for this goal yet.</p>
+          </div>
+        )}
+      </section>
     </article>
   );
 }

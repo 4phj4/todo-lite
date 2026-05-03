@@ -12,7 +12,8 @@ export function createTask(
   title,
   dueDate = null,
   priority = "medium",
-  listId = DEFAULT_LIST_ID
+  listId = DEFAULT_LIST_ID,
+  goalMeta = {}
 ) {
   return {
     id: generateId(),
@@ -23,7 +24,9 @@ export function createTask(
     dueDate: dueDate || null,
     dueTime: null,
     priority: normalizePriority(priority),
-    listId: listId || DEFAULT_LIST_ID
+    listId: listId || DEFAULT_LIST_ID,
+    goalId: normalizeGoalId(goalMeta.goalId),
+    dayIndex: normalizeDayIndex(goalMeta.dayIndex)
   };
 }
 
@@ -37,7 +40,9 @@ export function normalizeTask(task, defaultListId = DEFAULT_LIST_ID) {
     dueDate: typeof task.dueDate === "string" && task.dueDate ? task.dueDate : null,
     dueTime: typeof task.dueTime === "string" && task.dueTime ? task.dueTime : null,
     priority: normalizePriority(task.priority),
-    listId: typeof task.listId === "string" && task.listId ? task.listId : defaultListId
+    listId: typeof task.listId === "string" && task.listId ? task.listId : defaultListId,
+    goalId: normalizeGoalId(task.goalId),
+    dayIndex: normalizeDayIndex(task.dayIndex)
   };
 }
 
@@ -97,4 +102,12 @@ export function sortTasksByPriority(tasks) {
 
 function normalizePriority(priority) {
   return PRIORITY_VALUES.includes(priority) ? priority : "medium";
+}
+
+function normalizeGoalId(goalId) {
+  return typeof goalId === "string" && goalId ? goalId : null;
+}
+
+function normalizeDayIndex(dayIndex) {
+  return Number.isInteger(dayIndex) && dayIndex > 0 ? dayIndex : null;
 }

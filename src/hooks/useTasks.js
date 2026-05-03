@@ -82,8 +82,35 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     );
   }
 
+  function getTasksByGoalId(goalId) {
+    return tasks
+      .filter((task) => task.goalId === goalId)
+      .map((task, index) => ({ task, index }))
+      .sort((left, right) => {
+        const leftDay = left.task.dayIndex || Number.MAX_SAFE_INTEGER;
+        const rightDay = right.task.dayIndex || Number.MAX_SAFE_INTEGER;
+        const dayDiff = leftDay - rightDay;
+
+        if (dayDiff !== 0) {
+          return dayDiff;
+        }
+
+        return left.index - right.index;
+      })
+      .map((entry) => entry.task);
+  }
+
   function addTask(title, dueDate, priority, listId) {
     const newTask = createTask(title, dueDate, priority, listId || defaultListId);
+    setTasks((prevTasks) => [newTask, ...prevTasks]);
+  }
+
+  function addGoalTask(title, dueDate, goalId, dayIndex) {
+    const newTask = createTask(title, dueDate, "medium", defaultListId, {
+      goalId,
+      dayIndex
+    });
+
     setTasks((prevTasks) => [newTask, ...prevTasks]);
   }
 
@@ -156,11 +183,13 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     nextSevenDayGroups,
     taskStats,
     addTask,
+    addGoalTask,
     completeTask,
     deleteTask,
     updateTaskDueDate,
     updateTaskDueTime,
     updateTaskTitle,
-    getTasksByListId
+    getTasksByListId,
+    getTasksByGoalId
   };
 }

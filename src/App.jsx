@@ -38,12 +38,14 @@ export default function App() {
     completedTasks,
     taskStats,
     addTask,
+    addGoalTask,
     completeTask,
     deleteTask,
     updateTaskDueDate,
     updateTaskDueTime,
     updateTaskTitle,
-    getTasksByListId
+    getTasksByListId,
+    getTasksByGoalId
   } = useTasks(defaultListId);
 
   const selectedList = lists.find((list) => list.id === selectedListId);
@@ -56,6 +58,9 @@ export default function App() {
   const isSearching = Boolean(searchQuery.trim());
   const searchResults = filterTasksBySearch(tasks, searchQuery);
   const selectedGoal = goals.find((goal) => goal.id === selectedGoalId);
+  const selectedGoalTasks = selectedGoal
+    ? getTasksByGoalId(selectedGoal.id)
+    : [];
   const viewTitle = getViewTitle(currentView, selectedList);
 
   function changeView(view) {
@@ -210,7 +215,11 @@ export default function App() {
             selectedGoalId={selectedGoalId}
             onSelectGoal={setSelectedGoalId}
           />
-          <GoalDetail goal={selectedGoal} />
+          <GoalDetail
+            goal={selectedGoal}
+            goalTasks={selectedGoalTasks}
+            onAddGoalTask={addGoalTask}
+          />
         </section>
       </section>
     </Layout>
