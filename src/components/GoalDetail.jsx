@@ -1,6 +1,12 @@
 import { GoalTaskInput } from "./GoalTaskInput.jsx";
 
-export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
+export function GoalDetail({
+  goal,
+  goalTasks = [],
+  onAddGoalTask,
+  onCompleteTask,
+  onDeleteTask
+}) {
   if (!goal) {
     return (
       <div className="goal-detail-empty">
@@ -10,6 +16,7 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
   }
 
   const progress = getGoalProgress(goal, goalTasks);
+  const upcomingGroups = getUpcomingGoalTaskGroups(goalTasks);
 
   return (
     <article className="goal-detail" aria-labelledby="goal-detail-title">
@@ -63,6 +70,34 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
         </div>
       </dl>
 
+      <section
+        className="goal-upcoming-section"
+        aria-labelledby="goal-upcoming-title"
+      >
+        <h4 id="goal-upcoming-title">Next 7 days</h4>
+        {upcomingGroups.length > 0 ? (
+          <div className="goal-upcoming-groups">
+            {upcomingGroups.map((group) => (
+              <section className="goal-upcoming-group" key={group.date}>
+                <h5>{formatDate(group.date)}</h5>
+                <ul className="goal-upcoming-list">
+                  {group.tasks.map((task) => (
+                    <li className="goal-upcoming-item" key={task.id}>
+                      <span>{task.title}</span>
+                      <span className="goal-meta">Day {task.dayIndex || "-"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="goal-task-empty">
+            <p>No upcoming tasks in the next 7 days.</p>
+          </div>
+        )}
+      </section>
+
       <section className="goal-task-section" aria-labelledby="goal-tasks-title">
         <h4 id="goal-tasks-title">Goal tasks</h4>
         <GoalTaskInput goal={goal} onAddGoalTask={onAddGoalTask} />
@@ -77,7 +112,25 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
                     {task.dueDate ? formatDate(task.dueDate) : "Not set"}
                   </p>
                 </div>
-                <span className="goal-status">{formatStatus(task.status)}</span>
+                <div className="goal-task-actions">
+                  <span className="goal-status">{formatStatus(task.status)}</span>
+                  {task.status !== "completed" ? (
+                    <button
+                      className="task-action-button"
+                      type="button"
+                      onClick={() => onCompleteTask(task.id)}
+                    >
+                      Complete
+                    </button>
+                  ) : null}
+                  <button
+                    className="task-action-button task-delete-button"
+                    type="button"
+                    onClick={() => onDeleteTask(task.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -89,6 +142,40 @@ export function GoalDetail({ goal, goalTasks = [], onAddGoalTask }) {
       </section>
     </article>
   );
+}
+
+function getUpcomingGoalTaskGroups(goalTasks) {
+  const dateStrings = getNextSevenDateStrings();
+  const upcomingTasks = goalTasks.filter(
+    (task) =>
+      task.status === "todo" &&
+      task.dueDate &&
+      dateStrings.includes(task.dueDate)
+  );
+
+  return dateStrings
+    .map((date) => ({
+      date,
+      tasks: upcomingTasks.filter((task) => task.dueDate === date)
+    }))
+    .filter((group) => group.tasks.length > 0);
+}
+
+function getNextSevenDateStrings() {
+  return Array.from({ length: 7 }, (_, index) =>
+    getDateStringFromOffset(index)
+  );
+}
+
+function getDateStringFromOffset(offset) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }
 
 function getGoalProgress(goal, goalTasks) {

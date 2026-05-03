@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { GoalDetail } from "./components/GoalDetail.jsx";
-import { GoalInput } from "./components/GoalInput.jsx";
-import { GoalList } from "./components/GoalList.jsx";
+import { GoalBoard } from "./components/GoalBoard.jsx";
 import { Layout } from "./components/Layout.jsx";
+import { ModeNav } from "./components/ModeNav.jsx";
 import { StatsBar } from "./components/StatsBar.jsx";
 import { TaskInput } from "./components/TaskInput.jsx";
 import { TaskList } from "./components/TaskList.jsx";
@@ -20,7 +19,13 @@ const VIEW = {
   LIST: "list"
 };
 
+const APP_MODE = {
+  TASKS: "tasks",
+  GOALS: "goals"
+};
+
 export default function App() {
+  const [currentMode, setCurrentMode] = useState(APP_MODE.TASKS);
   const [currentView, setCurrentView] = useState(VIEW.ALL);
   const [selectedListId, setSelectedListId] = useState(null);
   const [selectedGoalId, setSelectedGoalId] = useState(null);
@@ -57,10 +62,6 @@ export default function App() {
   });
   const isSearching = Boolean(searchQuery.trim());
   const searchResults = filterTasksBySearch(tasks, searchQuery);
-  const selectedGoal = goals.find((goal) => goal.id === selectedGoalId);
-  const selectedGoalTasks = selectedGoal
-    ? getTasksByGoalId(selectedGoal.id)
-    : [];
   const viewTitle = getViewTitle(currentView, selectedList);
 
   function changeView(view) {
@@ -73,156 +74,164 @@ export default function App() {
     setSelectedListId(listId);
   }
 
-  return (
-    <Layout
-      currentView={currentView}
-      selectedListId={selectedListId}
-      lists={lists}
-      onAddList={addList}
-      onChangeView={changeView}
-      onSelectList={selectList}
-    >
-      <section className="workspace" aria-labelledby="workspace-title">
-        <div className="workspace-header">
-          <p className="workspace-label">{viewTitle}</p>
-          <h2 id="workspace-title">Tasks</h2>
+  function selectGoal(goalId) {
+    setSelectedGoalId((currentGoalId) =>
+      currentGoalId === goalId ? null : goalId
+    );
+  }
+
+  const taskContent = (
+    <section className="workspace" aria-labelledby="workspace-title">
+      <div className="workspace-header">
+        <p className="workspace-label">{viewTitle}</p>
+        <h2 id="workspace-title">Tasks</h2>
+      </div>
+
+      <StatsBar stats={taskStats} />
+
+      <label className="task-search">
+        <span className="task-search-label">Search tasks</span>
+        <input
+          type="search"
+          value={searchQuery}
+          placeholder="Search tasks"
+          onChange={(event) => setSearchQuery(event.target.value)}
+        />
+      </label>
+
+      {currentView === VIEW.ALL ? (
+        <TaskInput
+          lists={lists}
+          defaultListId={defaultListId}
+          onAddTask={addTask}
+        />
+      ) : null}
+
+      {isSearching ? (
+        <TaskList
+          tasks={searchResults}
+          view={VIEW.SEARCH}
+          emptyMessage="No matching tasks."
+          onCompleteTask={completeTask}
+          onDeleteTask={deleteTask}
+          onUpdateTaskDueDate={updateTaskDueDate}
+          onUpdateTaskDueTime={updateTaskDueTime}
+          onUpdateTaskTitle={updateTaskTitle}
+          lists={lists}
+        />
+      ) : currentView === VIEW.TODAY ? (
+        <div className="today-sections">
+          <section className="task-section" aria-labelledby="today-section-title">
+            <h3 id="today-section-title">Today</h3>
+            <TaskList
+              tasks={todayTasks}
+              view={currentView}
+              emptyMessage={getEmptyStateMessage("today")}
+              onCompleteTask={completeTask}
+              onDeleteTask={deleteTask}
+              onUpdateTaskDueDate={updateTaskDueDate}
+              onUpdateTaskDueTime={updateTaskDueTime}
+              onUpdateTaskTitle={updateTaskTitle}
+              lists={lists}
+            />
+          </section>
+
+          <section className="task-section task-section-overdue" aria-labelledby="overdue-section-title">
+            <h3 id="overdue-section-title">Overdue</h3>
+            <TaskList
+              tasks={overdueTasks}
+              view={currentView}
+              emptyMessage={getEmptyStateMessage("overdue")}
+              onCompleteTask={completeTask}
+              onDeleteTask={deleteTask}
+              onUpdateTaskDueDate={updateTaskDueDate}
+              onUpdateTaskDueTime={updateTaskDueTime}
+              onUpdateTaskTitle={updateTaskTitle}
+              lists={lists}
+            />
+          </section>
         </div>
+      ) : currentView === VIEW.NEXT_SEVEN ? (
+        <div className="date-group-sections">
+          {nextSevenDayGroups.length > 0 ? (
+            nextSevenDayGroups.map((group) => (
+              <section
+                className="task-section"
+                aria-labelledby={`date-section-${group.date}`}
+                key={group.date}
+              >
+                <h3 id={`date-section-${group.date}`}>
+                  {formatDisplayDate(group.date)}
+                </h3>
+                <TaskList
+                  tasks={group.tasks}
+                  view={currentView}
+                  onCompleteTask={completeTask}
+                  onDeleteTask={deleteTask}
+                  onUpdateTaskDueDate={updateTaskDueDate}
+                  onUpdateTaskDueTime={updateTaskDueTime}
+                  onUpdateTaskTitle={updateTaskTitle}
+                  lists={lists}
+                />
+              </section>
+            ))
+          ) : (
+            <TaskList
+              tasks={[]}
+              view={currentView}
+              emptyMessage={getEmptyStateMessage("nextSeven")}
+              onCompleteTask={completeTask}
+              onDeleteTask={deleteTask}
+              onUpdateTaskDueDate={updateTaskDueDate}
+              onUpdateTaskDueTime={updateTaskDueTime}
+              onUpdateTaskTitle={updateTaskTitle}
+              lists={lists}
+            />
+          )}
+        </div>
+      ) : (
+        <TaskList
+          tasks={visibleTasks}
+          view={currentView}
+          emptyMessage={getEmptyStateMessage(currentView)}
+          onCompleteTask={completeTask}
+          onDeleteTask={deleteTask}
+          onUpdateTaskDueDate={updateTaskDueDate}
+          onUpdateTaskDueTime={updateTaskDueTime}
+          onUpdateTaskTitle={updateTaskTitle}
+          lists={lists}
+        />
+      )}
+    </section>
+  );
 
-        <StatsBar stats={taskStats} />
-
-        <label className="task-search">
-          <span className="task-search-label">Search tasks</span>
-          <input
-            type="search"
-            value={searchQuery}
-            placeholder="Search tasks"
-            onChange={(event) => setSearchQuery(event.target.value)}
-          />
-        </label>
-
-        {currentView === VIEW.ALL ? (
-          <TaskInput
-            lists={lists}
-            defaultListId={defaultListId}
-            onAddTask={addTask}
-          />
-        ) : null}
-
-        {isSearching ? (
-          <TaskList
-            tasks={searchResults}
-            view={VIEW.SEARCH}
-            emptyMessage="No matching tasks."
-            onCompleteTask={completeTask}
-            onDeleteTask={deleteTask}
-            onUpdateTaskDueDate={updateTaskDueDate}
-            onUpdateTaskDueTime={updateTaskDueTime}
-            onUpdateTaskTitle={updateTaskTitle}
-            lists={lists}
-          />
-        ) : currentView === VIEW.TODAY ? (
-          <div className="today-sections">
-            <section className="task-section" aria-labelledby="today-section-title">
-              <h3 id="today-section-title">Today</h3>
-              <TaskList
-                tasks={todayTasks}
-                view={currentView}
-                emptyMessage={getEmptyStateMessage("today")}
-                onCompleteTask={completeTask}
-                onDeleteTask={deleteTask}
-                onUpdateTaskDueDate={updateTaskDueDate}
-                onUpdateTaskDueTime={updateTaskDueTime}
-                onUpdateTaskTitle={updateTaskTitle}
-                lists={lists}
-              />
-            </section>
-
-            <section className="task-section task-section-overdue" aria-labelledby="overdue-section-title">
-              <h3 id="overdue-section-title">Overdue</h3>
-              <TaskList
-                tasks={overdueTasks}
-                view={currentView}
-                emptyMessage={getEmptyStateMessage("overdue")}
-                onCompleteTask={completeTask}
-                onDeleteTask={deleteTask}
-                onUpdateTaskDueDate={updateTaskDueDate}
-                onUpdateTaskDueTime={updateTaskDueTime}
-                onUpdateTaskTitle={updateTaskTitle}
-                lists={lists}
-              />
-            </section>
-          </div>
-        ) : currentView === VIEW.NEXT_SEVEN ? (
-          <div className="date-group-sections">
-            {nextSevenDayGroups.length > 0 ? (
-              nextSevenDayGroups.map((group) => (
-                <section
-                  className="task-section"
-                  aria-labelledby={`date-section-${group.date}`}
-                  key={group.date}
-                >
-                  <h3 id={`date-section-${group.date}`}>
-                    {formatDisplayDate(group.date)}
-                  </h3>
-                  <TaskList
-                    tasks={group.tasks}
-                    view={currentView}
-                    onCompleteTask={completeTask}
-                    onDeleteTask={deleteTask}
-                    onUpdateTaskDueDate={updateTaskDueDate}
-                    onUpdateTaskDueTime={updateTaskDueTime}
-                    onUpdateTaskTitle={updateTaskTitle}
-                    lists={lists}
-                  />
-                </section>
-              ))
-            ) : (
-              <TaskList
-                tasks={[]}
-                view={currentView}
-                emptyMessage={getEmptyStateMessage("nextSeven")}
-                onCompleteTask={completeTask}
-                onDeleteTask={deleteTask}
-                onUpdateTaskDueDate={updateTaskDueDate}
-                onUpdateTaskDueTime={updateTaskDueTime}
-                onUpdateTaskTitle={updateTaskTitle}
-                lists={lists}
-              />
-            )}
-          </div>
-        ) : (
-          <TaskList
-            tasks={visibleTasks}
-            view={currentView}
-            emptyMessage={getEmptyStateMessage(currentView)}
-            onCompleteTask={completeTask}
-            onDeleteTask={deleteTask}
-            onUpdateTaskDueDate={updateTaskDueDate}
-            onUpdateTaskDueTime={updateTaskDueTime}
-            onUpdateTaskTitle={updateTaskTitle}
-            lists={lists}
-          />
-        )}
-
-        <section className="goals-section" aria-labelledby="goals-title">
-          <div className="goals-header">
-            <p className="workspace-label">Long-term planning</p>
-            <h2 id="goals-title">Goals</h2>
-          </div>
-          <GoalInput onAddGoal={addGoal} />
-          <GoalList
-            goals={goals}
-            selectedGoalId={selectedGoalId}
-            onSelectGoal={setSelectedGoalId}
-          />
-          <GoalDetail
-            goal={selectedGoal}
-            goalTasks={selectedGoalTasks}
-            onAddGoalTask={addGoalTask}
-          />
-        </section>
-      </section>
-    </Layout>
+  return (
+    <>
+      <ModeNav currentMode={currentMode} onChangeMode={setCurrentMode} />
+      {currentMode === APP_MODE.TASKS ? (
+        <Layout
+          currentView={currentView}
+          selectedListId={selectedListId}
+          lists={lists}
+          onAddList={addList}
+          onChangeView={changeView}
+          onSelectList={selectList}
+        >
+          {taskContent}
+        </Layout>
+      ) : (
+        <GoalBoard
+          goals={goals}
+          selectedGoalId={selectedGoalId}
+          onAddGoal={addGoal}
+          onSelectGoal={selectGoal}
+          onAddGoalTask={addGoalTask}
+          onCompleteTask={completeTask}
+          onDeleteTask={deleteTask}
+          getTasksByGoalId={getTasksByGoalId}
+        />
+      )}
+    </>
   );
 }
 
