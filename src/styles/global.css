@@ -825,6 +825,13 @@ button:disabled:hover {
   font-weight: 700;
 }
 
+.goal-task-date {
+  margin: 4px 0 0;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .goal-task-menu-wrap {
   position: relative;
 }
