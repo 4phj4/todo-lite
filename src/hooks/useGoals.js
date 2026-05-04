@@ -26,7 +26,7 @@ export function useGoals() {
         goal.id === id
           ? {
               ...goal,
-              status: "completed"
+              status: goal.status === "completed" ? "active" : "completed"
             }
           : goal
       )
