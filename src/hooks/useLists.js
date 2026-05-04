@@ -20,8 +20,13 @@ export function useLists() {
     setLists((prevLists) => [...prevLists, newList]);
   }
 
+  function deleteList(id) {
+    setLists((prevLists) => prevLists.filter((list) => list.id !== id));
+  }
+
   return {
     lists,
-    addList
+    addList,
+    deleteList
   };
 }

@@ -30,8 +30,8 @@ export default function App() {
   const [selectedListId, setSelectedListId] = useState(null);
   const [selectedGoalId, setSelectedGoalId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const { goals, addGoal } = useGoals();
-  const { lists, addList } = useLists();
+  const { goals, addGoal, completeGoal, deleteGoal } = useGoals();
+  const { lists, addList, deleteList } = useLists();
   const defaultList = lists.find((list) => list.id === DEFAULT_LIST_ID) || lists[0];
   const defaultListId = defaultList?.id || DEFAULT_LIST_ID;
   const {
@@ -46,6 +46,8 @@ export default function App() {
     addGoalTask,
     completeTask,
     deleteTask,
+    deleteTasksByGoalId,
+    moveTasksToList,
     updateTaskDueDate,
     updateTaskDueTime,
     updateTaskTitle,
@@ -78,6 +80,25 @@ export default function App() {
     setSelectedGoalId((currentGoalId) =>
       currentGoalId === goalId ? null : goalId
     );
+  }
+
+  function deleteListWithTasks(listId) {
+    moveTasksToList(listId, DEFAULT_LIST_ID);
+    deleteList(listId);
+
+    if (selectedListId === listId) {
+      setCurrentView(VIEW.ALL);
+      setSelectedListId(null);
+    }
+  }
+
+  function deleteGoalAndClose(goalId) {
+    deleteTasksByGoalId(goalId);
+    deleteGoal(goalId);
+
+    if (selectedGoalId === goalId) {
+      setSelectedGoalId(null);
+    }
   }
 
   const taskContent = (
@@ -215,6 +236,7 @@ export default function App() {
           lists={lists}
           onAddList={addList}
           onChangeView={changeView}
+          onDeleteList={deleteListWithTasks}
           onSelectList={selectList}
         >
           {taskContent}
@@ -224,6 +246,8 @@ export default function App() {
           goals={goals}
           selectedGoalId={selectedGoalId}
           onAddGoal={addGoal}
+          onCompleteGoal={completeGoal}
+          onDeleteGoal={deleteGoalAndClose}
           onSelectGoal={selectGoal}
           onAddGoalTask={addGoalTask}
           onCompleteTask={completeTask}

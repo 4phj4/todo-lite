@@ -132,6 +132,23 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     setTasks((prevTasks) => prevTasks.filter((task) => task.id !== id));
   }
 
+  function deleteTasksByGoalId(goalId) {
+    setTasks((prevTasks) => prevTasks.filter((task) => task.goalId !== goalId));
+  }
+
+  function moveTasksToList(fromListId, toListId) {
+    setTasks((prevTasks) =>
+      prevTasks.map((task) =>
+        task.listId === fromListId
+          ? {
+              ...task,
+              listId: toListId
+            }
+          : task
+      )
+    );
+  }
+
   function updateTaskDueDate(id, dueDate) {
     setTasks((prevTasks) =>
       prevTasks.map((task) =>
@@ -186,6 +203,8 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     addGoalTask,
     completeTask,
     deleteTask,
+    deleteTasksByGoalId,
+    moveTasksToList,
     updateTaskDueDate,
     updateTaskDueTime,
     updateTaskTitle,

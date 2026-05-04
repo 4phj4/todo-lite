@@ -6,6 +6,7 @@ export function Layout({
   lists,
   onAddList,
   onChangeView,
+  onDeleteList,
   onSelectList,
   children
 }) {
@@ -17,6 +18,7 @@ export function Layout({
         lists={lists}
         onAddList={onAddList}
         onChangeView={onChangeView}
+        onDeleteList={onDeleteList}
         onSelectList={onSelectList}
       />
       <main className="main-panel">{children}</main>

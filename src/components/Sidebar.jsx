@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { ConfirmDialog } from "./ConfirmDialog.jsx";
 import { ListInput } from "./ListInput.jsx";
+import { DEFAULT_LIST_ID } from "../utils/listUtils.js";
 
 const navItems = [
   { label: "All", value: "all" },
@@ -13,8 +16,18 @@ export function Sidebar({
   lists,
   onAddList,
   onChangeView,
+  onDeleteList,
   onSelectList
 }) {
+  const [listToDelete, setListToDelete] = useState(null);
+
+  function confirmDeleteList() {
+    if (!listToDelete) return;
+
+    onDeleteList(listToDelete.id);
+    setListToDelete(null);
+  }
+
   return (
     <aside className="sidebar" aria-label="Todo navigation">
       <div className="brand">
@@ -42,19 +55,38 @@ export function Sidebar({
         <ul className="list-nav">
           {lists.map((list) => (
             <li key={list.id}>
-              <button
-                className={`list-nav-item ${
-                  selectedListId === list.id ? "list-nav-item-active" : ""
-                }`}
-                type="button"
-                onClick={() => onSelectList(list.id)}
-              >
-                {list.name}
-              </button>
+              <div className="list-nav-row">
+                <button
+                  className={`list-nav-item ${
+                    selectedListId === list.id ? "list-nav-item-active" : ""
+                  }`}
+                  type="button"
+                  onClick={() => onSelectList(list.id)}
+                >
+                  {list.name}
+                </button>
+                {list.id !== DEFAULT_LIST_ID ? (
+                  <button
+                    className="icon-delete-button"
+                    type="button"
+                    aria-label={`Delete ${list.name} list`}
+                    onClick={() => setListToDelete(list)}
+                  >
+                    🗑
+                  </button>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
       </section>
+      {listToDelete ? (
+        <ConfirmDialog
+          message={`是否确认删除${listToDelete.name}清单？`}
+          onCancel={() => setListToDelete(null)}
+          onConfirm={confirmDeleteList}
+        />
+      ) : null}
     </aside>
   );
 }

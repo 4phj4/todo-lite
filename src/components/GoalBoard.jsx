@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ConfirmDialog } from "./ConfirmDialog.jsx";
 import { GoalDetail } from "./GoalDetail.jsx";
 import { GoalInput } from "./GoalInput.jsx";
 
@@ -7,6 +9,8 @@ export function GoalBoard({
   goals,
   selectedGoalId,
   onAddGoal,
+  onCompleteGoal,
+  onDeleteGoal,
   onSelectGoal,
   onAddGoalTask,
   onCompleteTask,
@@ -14,6 +18,15 @@ export function GoalBoard({
   onUpdateTaskDueDate,
   getTasksByGoalId
 }) {
+  const [goalToDelete, setGoalToDelete] = useState(null);
+
+  function confirmDeleteGoal() {
+    if (!goalToDelete) return;
+
+    onDeleteGoal(goalToDelete.id);
+    setGoalToDelete(null);
+  }
+
   return (
     <main className="goal-page" aria-labelledby="goal-page-title">
       <section className="goal-page-toolbar">
@@ -42,7 +55,14 @@ export function GoalBoard({
                     const goalTasks = getTasksByGoalId(goal.id);
 
                     return (
-                      <article className="goal-board-card" key={goal.id}>
+                      <article
+                        className={`goal-board-card ${
+                          goal.status === "completed"
+                            ? "goal-board-card-completed"
+                            : ""
+                        }`}
+                        key={goal.id}
+                      >
                         <button
                           className={`goal-card-button ${
                             isSelected ? "goal-card-button-active" : ""
@@ -65,6 +85,24 @@ export function GoalBoard({
                             {formatStatus(goal.status)}
                           </span>
                         </button>
+                        <div className="goal-card-actions">
+                          <button
+                            className="goal-complete-button"
+                            type="button"
+                            aria-label={`Complete ${goal.title} goal`}
+                            onClick={() => onCompleteGoal(goal.id)}
+                          >
+                            {goal.status === "completed" ? "✔" : ""}
+                          </button>
+                          <button
+                            className="icon-delete-button"
+                            type="button"
+                            aria-label={`Delete ${goal.title} goal`}
+                            onClick={() => setGoalToDelete(goal)}
+                          >
+                            🗑
+                          </button>
+                        </div>
 
                         {isSelected ? (
                           <GoalDetail
@@ -89,6 +127,13 @@ export function GoalBoard({
           );
         })}
       </section>
+      {goalToDelete ? (
+        <ConfirmDialog
+          message={`是否确认删除${goalToDelete.title}目标？`}
+          onCancel={() => setGoalToDelete(null)}
+          onConfirm={confirmDeleteGoal}
+        />
+      ) : null}
     </main>
   );
 }

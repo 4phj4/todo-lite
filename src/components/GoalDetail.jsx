@@ -84,7 +84,12 @@ export function GoalDetail({
             ref={menuAreaRef}
           >
             {goalTasks.map((task) => (
-              <li className="goal-task-item" key={task.id}>
+              <li
+                className={`goal-task-item ${
+                  task.status === "completed" ? "goal-task-item-completed" : ""
+                }`}
+                key={task.id}
+              >
                 <div>
                   <p className="goal-task-title">{task.title}</p>
                   {task.dueDate ? (

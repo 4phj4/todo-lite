@@ -20,8 +20,27 @@ export function useGoals() {
     setGoals((prevGoals) => [newGoal, ...prevGoals]);
   }
 
+  function completeGoal(id) {
+    setGoals((prevGoals) =>
+      prevGoals.map((goal) =>
+        goal.id === id
+          ? {
+              ...goal,
+              status: "completed"
+            }
+          : goal
+      )
+    );
+  }
+
+  function deleteGoal(id) {
+    setGoals((prevGoals) => prevGoals.filter((goal) => goal.id !== id));
+  }
+
   return {
     goals,
-    addGoal
+    addGoal,
+    completeGoal,
+    deleteGoal
   };
 }
