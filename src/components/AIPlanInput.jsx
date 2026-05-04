@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { generateStructuredPlanDraft } from "../utils/aiPlanUtils.js";
 
 const GOAL_TYPES = ["Learning", "Health", "Writing", "Project", "Other"];
 
@@ -13,7 +14,8 @@ const initialForm = {
 
 export function AIPlanInput() {
   const [form, setForm] = useState(initialForm);
-  const [savedRequest, setSavedRequest] = useState(null);
+  const [planDraft, setPlanDraft] = useState(null);
+  const [importMessage, setImportMessage] = useState("");
 
   function updateField(field, value) {
     setForm((currentForm) => ({
@@ -29,14 +31,17 @@ export function AIPlanInput() {
 
     if (!title) return;
 
-    setSavedRequest({
-      title,
-      goalType: form.goalType,
-      durationDays: form.durationDays.trim() || "Not set",
-      currentLevel: form.currentLevel.trim() || "Not set",
-      dailyTime: form.dailyTime.trim() || "Not set",
-      constraints: form.constraints.trim() || "None"
-    });
+    setPlanDraft(generateStructuredPlanDraft({ ...form, title }));
+    setImportMessage("");
+  }
+
+  function cancelPreview() {
+    setPlanDraft(null);
+    setImportMessage("");
+  }
+
+  function confirmImportPreview() {
+    setImportMessage("Import is not available yet. This preview has not created any tasks.");
   }
 
   return (
@@ -96,33 +101,125 @@ export function AIPlanInput() {
         <button type="submit">Save request</button>
       </form>
 
-      {savedRequest ? (
+      {planDraft ? (
         <dl className="ai-plan-summary" aria-label="Saved AI plan request">
           <div>
             <dt>Goal</dt>
-            <dd>{savedRequest.title}</dd>
+            <dd>{planDraft.request.title}</dd>
           </div>
           <div>
             <dt>Type</dt>
-            <dd>{savedRequest.goalType}</dd>
+            <dd>{planDraft.request.goalType}</dd>
           </div>
           <div>
             <dt>Days</dt>
-            <dd>{savedRequest.durationDays}</dd>
+            <dd>{planDraft.request.durationDays}</dd>
           </div>
           <div>
             <dt>Level</dt>
-            <dd>{savedRequest.currentLevel}</dd>
+            <dd>{planDraft.request.currentLevel}</dd>
           </div>
           <div>
             <dt>Daily time</dt>
-            <dd>{savedRequest.dailyTime}</dd>
+            <dd>{planDraft.request.dailyTime}</dd>
           </div>
           <div>
             <dt>Constraints</dt>
-            <dd>{savedRequest.constraints}</dd>
+            <dd>{planDraft.request.constraints}</dd>
           </div>
         </dl>
+      ) : null}
+
+      {planDraft ? (
+        <section className="ai-plan-draft" aria-labelledby="ai-plan-preview-title">
+          <div className="ai-plan-draft-header">
+            <div>
+              <h4 id="ai-plan-preview-title">Plan preview</h4>
+              <p>Review this plan before importing tasks.</p>
+            </div>
+            <span>{planDraft.dailyTasks.length} days</span>
+          </div>
+
+          <p className="ai-plan-explanation">
+            {planDraft.overallExplanation}
+          </p>
+
+          {planDraft.healthDisclaimer ? (
+            <p className="ai-plan-health-warning">
+              {planDraft.healthDisclaimer}
+            </p>
+          ) : null}
+
+          <div className="ai-plan-draft-grid">
+            <section className="ai-plan-draft-section">
+              <h5>Weekly focus</h5>
+              <ul>
+                {planDraft.weeklyFocus.map((week) => (
+                  <li key={week.weekNumber}>
+                    <strong>{week.title}</strong>
+                    <span>{week.focus}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="ai-plan-draft-section">
+              <h5>Notes</h5>
+              <ul>
+                {planDraft.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="ai-plan-draft-section">
+              <h5>Risk reminders</h5>
+              <ul>
+                {planDraft.riskReminders.map((reminder) => (
+                  <li key={reminder}>{reminder}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <section className="ai-plan-daily-section">
+            <h5>Daily tasks</h5>
+            <ol className="ai-plan-daily-list">
+              {planDraft.dailyTasks.map((task) => (
+                <li key={task.dayNumber}>
+                  <div>
+                    <strong>{task.title}</strong>
+                    <span>{task.completionStandard}</span>
+                  </div>
+                  <em>{task.estimatedTime}</em>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <div className="ai-plan-preview-actions">
+            <button
+              className="ai-plan-preview-cancel"
+              type="button"
+              onClick={cancelPreview}
+            >
+              Cancel
+            </button>
+            <button
+              className="ai-plan-preview-confirm"
+              type="button"
+              onClick={confirmImportPreview}
+            >
+              Confirm import
+            </button>
+          </div>
+
+          {importMessage ? (
+            <p className="ai-plan-import-message" role="status">
+              {importMessage}
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </section>
   );

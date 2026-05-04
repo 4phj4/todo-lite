@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AIPlanInput } from "./AIPlanInput.jsx";
 import { ConfirmDialog } from "./ConfirmDialog.jsx";
 import { GoalDetail } from "./GoalDetail.jsx";
 import { GoalInput } from "./GoalInput.jsx";
@@ -35,6 +36,7 @@ export function GoalBoard({
           <h2 id="goal-page-title">Goals</h2>
         </div>
         <GoalInput onAddGoal={onAddGoal} />
+        <AIPlanInput />
       </section>
 
       <section className="goal-board" aria-label="Goal board">
