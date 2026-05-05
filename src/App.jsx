@@ -106,12 +106,15 @@ export default function App() {
   function importAIPlan(planDraft) {
     if (!planDraft) return null;
 
+    const importedDayCount = planDraft.dailyTasks.length;
+    if (importedDayCount === 0) return null;
+
     const goal = addGoal({
       title: planDraft.request.title,
       description: planDraft.overallExplanation,
       category: planDraft.request.goalType,
       startDate: getDateStringFromOffset(0),
-      endDate: getDateStringFromOffset(planDraft.request.durationDays - 1)
+      endDate: getDateStringFromOffset(importedDayCount - 1)
     });
 
     if (!goal) return null;
