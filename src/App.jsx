@@ -111,7 +111,7 @@ export default function App() {
 
     const goal = addGoal({
       title: planDraft.request.title,
-      description: planDraft.overallExplanation,
+      description: "",
       category: planDraft.request.goalType,
       startDate: getDateStringFromOffset(0),
       endDate: getDateStringFromOffset(importedDayCount - 1)
