@@ -12,6 +12,7 @@ export function GoalBoard({
   onAddGoal,
   onCompleteGoal,
   onDeleteGoal,
+  onImportAIPlan,
   onSelectGoal,
   onAddGoalTask,
   onCompleteTask,
@@ -36,7 +37,7 @@ export function GoalBoard({
           <h2 id="goal-page-title">Goals</h2>
         </div>
         <GoalInput onAddGoal={onAddGoal} />
-        <AIPlanInput />
+        <AIPlanInput onConfirmImport={onImportAIPlan} />
       </section>
 
       <section className="goal-board" aria-label="Goal board">

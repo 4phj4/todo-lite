@@ -37,6 +37,20 @@ export function generateStructuredPlanDraft(form) {
   };
 }
 
+export function reindexDailyTasks(dailyTasks) {
+  if (!Array.isArray(dailyTasks)) return [];
+
+  return dailyTasks.map((task, index) => {
+    const dayNumber = index + 1;
+
+    return {
+      ...task,
+      dayNumber,
+      title: updateGeneratedDayTitle(task.title, dayNumber)
+    };
+  });
+}
+
 function normalizePlanRequest(form) {
   return {
     title: form.title.trim(),
@@ -126,4 +140,16 @@ function isHealthGoal(request) {
   const text = `${request.goalType} ${request.title} ${request.constraints}`.toLowerCase();
 
   return HEALTH_KEYWORDS.some((keyword) => text.includes(keyword.toLowerCase()));
+}
+
+function updateGeneratedDayTitle(title, dayNumber) {
+  if (typeof title !== "string") {
+    return `Day ${dayNumber}: Task`;
+  }
+
+  if (!title.trim()) {
+    return "";
+  }
+
+  return title.replace(/^Day \d+:/, `Day ${dayNumber}:`);
 }

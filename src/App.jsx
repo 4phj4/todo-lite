@@ -9,6 +9,7 @@ import { useGoals } from "./hooks/useGoals.js";
 import { useLists } from "./hooks/useLists.js";
 import { useTasks } from "./hooks/useTasks.js";
 import { DEFAULT_LIST_ID } from "./utils/listUtils.js";
+import { getDateStringFromOffset } from "./utils/taskUtils.js";
 
 const VIEW = {
   TODAY: "today",
@@ -44,6 +45,7 @@ export default function App() {
     taskStats,
     addTask,
     addGoalTask,
+    addGoalTasks,
     completeTask,
     deleteTask,
     deleteTasksByGoalId,
@@ -99,6 +101,35 @@ export default function App() {
     if (selectedGoalId === goalId) {
       setSelectedGoalId(null);
     }
+  }
+
+  function importAIPlan(planDraft) {
+    if (!planDraft) return null;
+
+    const goal = addGoal({
+      title: planDraft.request.title,
+      description: planDraft.overallExplanation,
+      category: planDraft.request.goalType,
+      startDate: getDateStringFromOffset(0),
+      endDate: getDateStringFromOffset(planDraft.request.durationDays - 1)
+    });
+
+    if (!goal) return null;
+
+    const goalTasks = planDraft.dailyTasks.map((dailyTask) => ({
+      title: dailyTask.title,
+      dueDate: getDateStringFromOffset(dailyTask.dayNumber - 1),
+      goalId: goal.id,
+      dayIndex: dailyTask.dayNumber
+    }));
+
+    addGoalTasks(goalTasks);
+    setSelectedGoalId(goal.id);
+
+    return {
+      goalTitle: goal.title,
+      importedTaskCount: goalTasks.length
+    };
   }
 
   const taskContent = (
@@ -248,6 +279,7 @@ export default function App() {
           onAddGoal={addGoal}
           onCompleteGoal={completeGoal}
           onDeleteGoal={deleteGoalAndClose}
+          onImportAIPlan={importAIPlan}
           onSelectGoal={selectGoal}
           onAddGoalTask={addGoalTask}
           onCompleteTask={completeTask}

@@ -114,6 +114,23 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     setTasks((prevTasks) => [newTask, ...prevTasks]);
   }
 
+  function addGoalTasks(goalTasks) {
+    if (!Array.isArray(goalTasks) || goalTasks.length === 0) return;
+
+    const newTasks = goalTasks
+      .map((goalTask) =>
+        createTask(goalTask.title || "", goalTask.dueDate, "medium", defaultListId, {
+          goalId: goalTask.goalId,
+          dayIndex: goalTask.dayIndex
+        })
+      )
+      .filter((task) => task.title);
+
+    if (newTasks.length === 0) return;
+
+    setTasks((prevTasks) => [...newTasks, ...prevTasks]);
+  }
+
   function completeTask(id) {
     setTasks((prevTasks) =>
       prevTasks.map((task) =>
@@ -201,6 +218,7 @@ export function useTasks(defaultListId = DEFAULT_LIST_ID) {
     taskStats,
     addTask,
     addGoalTask,
+    addGoalTasks,
     completeTask,
     deleteTask,
     deleteTasksByGoalId,

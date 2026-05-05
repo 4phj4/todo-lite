@@ -781,6 +781,29 @@ button:disabled:hover {
   font-size: 14px;
 }
 
+.ai-plan-daily-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-plan-regenerate-button {
+  min-height: 32px;
+  border: 1px solid #b7c8db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-plan-regenerate-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 .ai-plan-draft-section ul,
 .ai-plan-daily-list {
   display: grid;
@@ -827,19 +850,72 @@ button:disabled:hover {
   line-height: 1.45;
 }
 
+.ai-plan-daily-task-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-plan-daily-task-main label {
+  display: grid;
+  gap: 5px;
+}
+
+.ai-plan-daily-task-main label span {
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.ai-plan-daily-task-main input {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid #cfd7e3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2937;
+  padding: 0 10px;
+}
+
+.ai-plan-daily-task-main input:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.ai-plan-daily-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-plan-task-delete-button {
+  min-height: 32px;
+  border: 1px solid #efc6c0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #9f2a1d;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-plan-task-delete-button:hover {
+  background: #fff1ef;
+}
+
+.ai-plan-task-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 .ai-plan-daily-list li:first-child {
   border-top: 0;
   padding-top: 0;
 }
 
-.ai-plan-daily-list strong,
 .ai-plan-daily-list span {
   display: block;
-}
-
-.ai-plan-daily-list strong {
-  color: #1f2937;
-  margin-bottom: 3px;
 }
 
 .ai-plan-daily-list em {
@@ -861,6 +937,11 @@ button:disabled:hover {
   border-radius: 8px;
   padding: 0 14px;
   font-weight: 700;
+}
+
+.ai-plan-preview-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
 }
 
 .ai-plan-preview-cancel {

@@ -15,9 +15,10 @@ export function useGoals() {
 
   function addGoal(goalData) {
     const newGoal = createGoal(goalData);
-    if (!newGoal) return;
+    if (!newGoal) return null;
 
     setGoals((prevGoals) => [newGoal, ...prevGoals]);
+    return newGoal;
   }
 
   function completeGoal(id) {

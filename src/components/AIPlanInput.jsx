@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { generateStructuredPlanDraft } from "../utils/aiPlanUtils.js";
+import {
+  generateStructuredPlanDraft,
+  reindexDailyTasks
+} from "../utils/aiPlanUtils.js";
 
 const GOAL_TYPES = ["Learning", "Health", "Writing", "Project", "Other"];
 
@@ -12,10 +15,11 @@ const initialForm = {
   constraints: ""
 };
 
-export function AIPlanInput() {
+export function AIPlanInput({ onConfirmImport }) {
   const [form, setForm] = useState(initialForm);
   const [planDraft, setPlanDraft] = useState(null);
   const [importMessage, setImportMessage] = useState("");
+  const [isImported, setIsImported] = useState(false);
 
   function updateField(field, value) {
     setForm((currentForm) => ({
@@ -27,21 +31,87 @@ export function AIPlanInput() {
   function handleSubmit(event) {
     event.preventDefault();
 
+    regeneratePreview();
+  }
+
+  function cancelPreview() {
+    setPlanDraft(null);
+    setImportMessage("");
+    setIsImported(false);
+  }
+
+  function regeneratePreview() {
     const title = form.title.trim();
 
     if (!title) return;
 
     setPlanDraft(generateStructuredPlanDraft({ ...form, title }));
     setImportMessage("");
+    setIsImported(false);
   }
 
-  function cancelPreview() {
-    setPlanDraft(null);
+  function updateDailyTaskTitle(dayNumber, title) {
+    setPlanDraft((currentDraft) => {
+      if (!currentDraft || isImported) return currentDraft;
+
+      return {
+        ...currentDraft,
+        dailyTasks: currentDraft.dailyTasks.map((task) =>
+          task.dayNumber === dayNumber
+            ? {
+                ...task,
+                title
+              }
+            : task
+        )
+      };
+    });
+    setImportMessage("");
+  }
+
+  function deleteDailyTask(dayNumber) {
+    setPlanDraft((currentDraft) => {
+      if (!currentDraft || isImported) return currentDraft;
+
+      return {
+        ...currentDraft,
+        dailyTasks: reindexDailyTasks(
+          currentDraft.dailyTasks.filter((task) => task.dayNumber !== dayNumber)
+        )
+      };
+    });
     setImportMessage("");
   }
 
   function confirmImportPreview() {
-    setImportMessage("Import is not available yet. This preview has not created any tasks.");
+    if (isImported) return;
+
+    if (!planDraft || planDraft.dailyTasks.length === 0) {
+      setImportMessage("Import needs at least one daily task.");
+      return;
+    }
+
+    if (planDraft.dailyTasks.some((task) => !task.title.trim())) {
+      setImportMessage("Every daily task needs a title before import.");
+      return;
+    }
+
+    if (!onConfirmImport) {
+      setImportMessage("Import is not available.");
+      return;
+    }
+
+    const result = onConfirmImport(planDraft);
+
+    if (!result) {
+      setImportMessage("Import failed. Please review the plan and try again.");
+      return;
+    }
+
+    setIsImported(true);
+    setImportMessage(
+      `Imported ${result.importedTaskCount} tasks into ${result.goalTitle}.`
+    );
   }
 
   return (
@@ -183,15 +253,47 @@ export function AIPlanInput() {
           </div>
 
           <section className="ai-plan-daily-section">
-            <h5>Daily tasks</h5>
+            <div className="ai-plan-daily-header">
+              <h5>Daily tasks</h5>
+              <button
+                className="ai-plan-regenerate-button"
+                type="button"
+                disabled={isImported}
+                onClick={regeneratePreview}
+              >
+                Regenerate
+              </button>
+            </div>
             <ol className="ai-plan-daily-list">
               {planDraft.dailyTasks.map((task) => (
                 <li key={task.dayNumber}>
-                  <div>
-                    <strong>{task.title}</strong>
+                  <div className="ai-plan-daily-task-main">
+                    <label>
+                      <span>Day {task.dayNumber}</span>
+                      <input
+                        type="text"
+                        value={task.title}
+                        disabled={isImported}
+                        aria-label={`Day ${task.dayNumber} task title`}
+                        onChange={(event) =>
+                          updateDailyTaskTitle(task.dayNumber, event.target.value)
+                        }
+                      />
+                    </label>
                     <span>{task.completionStandard}</span>
                   </div>
-                  <em>{task.estimatedTime}</em>
+                  <div className="ai-plan-daily-task-actions">
+                    <em>{task.estimatedTime}</em>
+                    <button
+                      className="ai-plan-task-delete-button"
+                      type="button"
+                      disabled={isImported}
+                      aria-label={`Delete day ${task.dayNumber} task`}
+                      onClick={() => deleteDailyTask(task.dayNumber)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -208,9 +310,10 @@ export function AIPlanInput() {
             <button
               className="ai-plan-preview-confirm"
               type="button"
+              disabled={isImported || planDraft.dailyTasks.length === 0}
               onClick={confirmImportPreview}
             >
-              Confirm import
+              {isImported ? "Imported" : "Confirm import"}
             </button>
           </div>
 
