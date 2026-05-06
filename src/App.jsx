@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AIPlannerPage } from "./components/AIPlannerPage.jsx";
 import { GoalBoard } from "./components/GoalBoard.jsx";
 import { Layout } from "./components/Layout.jsx";
 import { ModeNav } from "./components/ModeNav.jsx";
@@ -25,8 +26,14 @@ const APP_MODE = {
   GOALS: "goals"
 };
 
+const GOALS_PAGE = {
+  BOARD: "board",
+  AI_PLANNER: "aiPlanner"
+};
+
 export default function App() {
   const [currentMode, setCurrentMode] = useState(APP_MODE.TASKS);
+  const [currentGoalsPage, setCurrentGoalsPage] = useState(GOALS_PAGE.BOARD);
   const [currentView, setCurrentView] = useState(VIEW.ALL);
   const [selectedListId, setSelectedListId] = useState(null);
   const [selectedGoalId, setSelectedGoalId] = useState(null);
@@ -275,6 +282,11 @@ export default function App() {
         >
           {taskContent}
         </Layout>
+      ) : currentGoalsPage === GOALS_PAGE.AI_PLANNER ? (
+        <AIPlannerPage
+          onBackToGoals={() => setCurrentGoalsPage(GOALS_PAGE.BOARD)}
+          onConfirmImport={importAIPlan}
+        />
       ) : (
         <GoalBoard
           goals={goals}
@@ -282,7 +294,7 @@ export default function App() {
           onAddGoal={addGoal}
           onCompleteGoal={completeGoal}
           onDeleteGoal={deleteGoalAndClose}
-          onImportAIPlan={importAIPlan}
+          onOpenAIPlanner={() => setCurrentGoalsPage(GOALS_PAGE.AI_PLANNER)}
           onSelectGoal={selectGoal}
           onAddGoalTask={addGoalTask}
           onCompleteTask={completeTask}

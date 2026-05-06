@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AIPlanInput } from "./AIPlanInput.jsx";
 import { ConfirmDialog } from "./ConfirmDialog.jsx";
 import { GoalDetail } from "./GoalDetail.jsx";
 import { GoalInput } from "./GoalInput.jsx";
@@ -12,7 +11,7 @@ export function GoalBoard({
   onAddGoal,
   onCompleteGoal,
   onDeleteGoal,
-  onImportAIPlan,
+  onOpenAIPlanner,
   onSelectGoal,
   onAddGoalTask,
   onCompleteTask,
@@ -36,8 +35,16 @@ export function GoalBoard({
           <p className="workspace-label">Long-term planning</p>
           <h2 id="goal-page-title">Goals</h2>
         </div>
-        <GoalInput onAddGoal={onAddGoal} />
-        <AIPlanInput onConfirmImport={onImportAIPlan} />
+        <div className="goal-toolbar-actions">
+          <button
+            className="open-ai-planner-button"
+            type="button"
+            onClick={onOpenAIPlanner}
+          >
+            前往AI规划—&gt;
+          </button>
+          <GoalInput onAddGoal={onAddGoal} />
+        </div>
       </section>
 
       <section className="goal-board" aria-label="Goal board">

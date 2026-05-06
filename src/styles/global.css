@@ -1396,8 +1396,71 @@ button:disabled:hover {
   line-height: 1.2;
 }
 
+.goal-toolbar-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.open-ai-planner-button {
+  justify-self: end;
+  min-height: 36px;
+  border: 1px solid #b7c8db;
+  border-radius: 8px;
+  background: #e8f0f8;
+  color: #344054;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
 .goal-page-toolbar .goal-input {
-  margin-bottom: 14px;
+  margin-bottom: 0;
+}
+
+.ai-planner-page {
+  min-height: calc(100vh - 64px);
+  background: #f4f6f8;
+}
+
+.ai-planner-header {
+  position: sticky;
+  top: 64px;
+  z-index: 10;
+  display: grid;
+  gap: 14px;
+  border-bottom: 1px solid #d9dee5;
+  background: #ffffff;
+  padding: 20px 28px;
+}
+
+.ai-planner-header h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.ai-planner-back-button {
+  justify-self: start;
+  min-height: 36px;
+  border: 1px solid #cfd7e3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.ai-planner-content {
+  max-width: 1180px;
+  padding: 24px 28px 40px;
+}
+
+.ai-planner-content .ai-plan-panel {
+  border-top: 0;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 16px;
 }
 
 .goal-board {
@@ -1569,7 +1632,9 @@ button:disabled:hover {
   }
 
   .mode-nav-inner,
-  .goal-page-toolbar {
+  .goal-page-toolbar,
+  .ai-planner-header,
+  .ai-planner-content {
     padding-left: 20px;
     padding-right: 20px;
   }
