@@ -668,6 +668,22 @@ button:disabled:hover {
   font-weight: 700;
 }
 
+.ai-plan-form button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.ai-plan-error {
+  margin: 0;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  background: #fff1ef;
+  color: #9f2a1d;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .ai-plan-summary {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

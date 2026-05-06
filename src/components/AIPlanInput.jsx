@@ -1,8 +1,6 @@
 import { useState } from "react";
-import {
-  generateStructuredPlanDraft,
-  reindexDailyTasks
-} from "../utils/aiPlanUtils.js";
+import { generateAIPlan } from "../services/aiPlanApi.js";
+import { reindexDailyTasks } from "../utils/aiPlanUtils.js";
 
 const GOAL_TYPES = ["Learning", "Health", "Writing", "Project", "Other"];
 
@@ -19,6 +17,8 @@ export function AIPlanInput({ onConfirmImport }) {
   const [form, setForm] = useState(initialForm);
   const [planDraft, setPlanDraft] = useState(null);
   const [importMessage, setImportMessage] = useState("");
+  const [generationError, setGenerationError] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
   const [isImported, setIsImported] = useState(false);
 
   function updateField(field, value) {
@@ -40,19 +40,29 @@ export function AIPlanInput({ onConfirmImport }) {
     setIsImported(false);
   }
 
-  function regeneratePreview() {
+  async function regeneratePreview() {
     const title = form.title.trim();
 
     if (!title) return;
 
-    setPlanDraft(generateStructuredPlanDraft({ ...form, title }));
+    setIsGenerating(true);
     setImportMessage("");
     setIsImported(false);
+    setGenerationError("");
+
+    try {
+      const generatedPlan = await generateAIPlan({ ...form, title });
+      setPlanDraft(generatedPlan);
+    } catch (error) {
+      setGenerationError(error.message || "Failed to generate AI plan.");
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   function updateDailyTaskTitle(dayNumber, title) {
     setPlanDraft((currentDraft) => {
-      if (!currentDraft || isImported) return currentDraft;
+      if (!currentDraft || isImported || isGenerating) return currentDraft;
 
       return {
         ...currentDraft,
@@ -71,7 +81,7 @@ export function AIPlanInput({ onConfirmImport }) {
 
   function deleteDailyTask(dayNumber) {
     setPlanDraft((currentDraft) => {
-      if (!currentDraft || isImported) return currentDraft;
+      if (!currentDraft || isImported || isGenerating) return currentDraft;
 
       return {
         ...currentDraft,
@@ -84,7 +94,7 @@ export function AIPlanInput({ onConfirmImport }) {
   }
 
   function confirmImportPreview() {
-    if (isImported) return;
+    if (isImported || isGenerating) return;
 
     if (!planDraft || planDraft.dailyTasks.length === 0) {
       setImportMessage("Import needs at least one daily task.");
@@ -168,8 +178,16 @@ export function AIPlanInput({ onConfirmImport }) {
           aria-label="Constraints"
           onChange={(event) => updateField("constraints", event.target.value)}
         />
-        <button type="submit">Save request</button>
+        <button type="submit" disabled={isGenerating}>
+          {isGenerating ? "Generating" : "Save request"}
+        </button>
       </form>
+
+      {generationError ? (
+        <p className="ai-plan-error" role="alert">
+          {generationError}
+        </p>
+      ) : null}
 
       {planDraft ? (
         <dl className="ai-plan-summary" aria-label="Saved AI plan request">
@@ -258,10 +276,10 @@ export function AIPlanInput({ onConfirmImport }) {
               <button
                 className="ai-plan-regenerate-button"
                 type="button"
-                disabled={isImported}
+                disabled={isImported || isGenerating}
                 onClick={regeneratePreview}
               >
-                Regenerate
+                {isGenerating ? "Generating" : "Regenerate"}
               </button>
             </div>
             <ol className="ai-plan-daily-list">
@@ -273,7 +291,7 @@ export function AIPlanInput({ onConfirmImport }) {
                       <input
                         type="text"
                         value={task.title}
-                        disabled={isImported}
+                        disabled={isImported || isGenerating}
                         aria-label={`Day ${task.dayNumber} task title`}
                         onChange={(event) =>
                           updateDailyTaskTitle(task.dayNumber, event.target.value)
@@ -287,7 +305,7 @@ export function AIPlanInput({ onConfirmImport }) {
                     <button
                       className="ai-plan-task-delete-button"
                       type="button"
-                      disabled={isImported}
+                      disabled={isImported || isGenerating}
                       aria-label={`Delete day ${task.dayNumber} task`}
                       onClick={() => deleteDailyTask(task.dayNumber)}
                     >
@@ -303,6 +321,7 @@ export function AIPlanInput({ onConfirmImport }) {
             <button
               className="ai-plan-preview-cancel"
               type="button"
+              disabled={isGenerating}
               onClick={cancelPreview}
             >
               Cancel
@@ -310,7 +329,9 @@ export function AIPlanInput({ onConfirmImport }) {
             <button
               className="ai-plan-preview-confirm"
               type="button"
-              disabled={isImported || planDraft.dailyTasks.length === 0}
+              disabled={
+                isImported || isGenerating || planDraft.dailyTasks.length === 0
+              }
               onClick={confirmImportPreview}
             >
               {isImported ? "Imported" : "Confirm import"}
