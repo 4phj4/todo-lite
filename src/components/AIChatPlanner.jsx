@@ -80,6 +80,11 @@ export function AIChatPlanner({ onConfirmImport }) {
       return;
     }
 
+    if (phase === PHASE.EDITING && planDraft) {
+      await handleEditingInput(text, userMessage);
+      return;
+    }
+
     const result = processCollectingInput({
       state: conversationState,
       phase,
@@ -152,6 +157,38 @@ export function AIChatPlanner({ onConfirmImport }) {
     ]);
   }
 
+  async function handleEditingInput(text, userMessage) {
+    const nextState = {
+      ...conversationState,
+      constraints: appendPlanFeedback(conversationState.constraints, text)
+    };
+
+    setConversationState(nextState);
+    setPhase(PHASE.GENERATING);
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      userMessage,
+      createChatMessage("ai", "收到，我会根据这条补充重新调整任务预览。")
+    ]);
+
+    try {
+      const generatedPlan = await generateAIPlan(buildGeneratePlanForm(nextState));
+      setPlanDraft(generatedPlan);
+      setIsImported(false);
+      setPhase(PHASE.PREVIEW);
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        createChatMessage("ai", "新的任务预览已经生成，请再看一下。")
+      ]);
+    } catch (error) {
+      setPhase(PHASE.EDITING);
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        createChatMessage("ai", getPlanGenerationErrorMessage(error))
+      ]);
+    }
+  }
+
   return (
     <section className="ai-chat-planner" aria-label="AI chat planner">
       <div className="ai-chat-thread">
@@ -173,9 +210,13 @@ export function AIChatPlanner({ onConfirmImport }) {
           </article>
         ))}
 
-        {(phase === PHASE.PREVIEW || phase === PHASE.EDITING) && planDraft ? (
+        {(phase === PHASE.PREVIEW ||
+          phase === PHASE.EDITING ||
+          phase === PHASE.GENERATING) &&
+        planDraft ? (
           <PlanPreviewCard
             isEditing={phase === PHASE.EDITING}
+            isGenerating={phase === PHASE.GENERATING}
             isImported={isImported}
             planDraft={planDraft}
             onContinueEditing={continueEditing}
@@ -247,6 +288,7 @@ export function AIChatPlanner({ onConfirmImport }) {
 
 function PlanPreviewCard({
   isEditing,
+  isGenerating,
   isImported,
   planDraft,
   onContinueEditing,
@@ -280,15 +322,15 @@ function PlanPreviewCard({
         <div className="ai-chat-plan-actions">
           <button
             type="button"
-            disabled={isImported || isEditing}
+            disabled={isImported || isEditing || isGenerating}
             onClick={onContinueEditing}
           >
-            {isEditing ? "正在补充" : "不满意，继续补充"}
+            {getEditingButtonText(isEditing, isGenerating)}
           </button>
           <button
             className="ai-chat-plan-import"
             type="button"
-            disabled={isImported}
+            disabled={isImported || isGenerating}
             onClick={onImportPlan}
           >
             {isImported ? "已导入" : "确认导入"}
@@ -456,6 +498,29 @@ function isPositiveConfirmation(text) {
 
 function isNegativeConfirmation(text) {
   return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
+}
+
+function appendPlanFeedback(currentConstraints, feedback) {
+  const trimmedFeedback = feedback.trim();
+  const trimmedConstraints = currentConstraints.trim();
+
+  if (!trimmedConstraints) {
+    return trimmedFeedback;
+  }
+
+  return `${trimmedConstraints}；补充调整：${trimmedFeedback}`;
+}
+
+function getEditingButtonText(isEditing, isGenerating) {
+  if (isGenerating) {
+    return "正在调整";
+  }
+
+  if (isEditing) {
+    return "正在补充";
+  }
+
+  return "不满意，继续补充";
 }
 
 function getPlanGenerationErrorMessage(error) {
