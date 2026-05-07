@@ -228,6 +228,7 @@ export function AIChatPlanner({ onConfirmImport }) {
             isImported={isImported}
             planDraft={planDraft}
             onContinueEditing={continueEditing}
+            onDeleteTask={deletePreviewTask}
             onImportPlan={importPlan}
           />
         ) : null}
@@ -260,6 +261,14 @@ export function AIChatPlanner({ onConfirmImport }) {
         "好的，你可以继续补充你不满意的地方。下一步我会根据补充内容调整规划。"
       )
     ]);
+  }
+
+  function deletePreviewTask(dayNumber) {
+    if (!planDraft || isImported || phase === PHASE.GENERATING) return;
+
+    setPlanDraft((currentDraft) =>
+      removePreviewTaskByDayNumber(currentDraft, dayNumber)
+    );
   }
 
   function importPlan() {
@@ -300,8 +309,11 @@ function PlanPreviewCard({
   isImported,
   planDraft,
   onContinueEditing,
+  onDeleteTask,
   onImportPlan
 }) {
+  const canImport = !isImported && !isGenerating && planDraft.dailyTasks.length > 0;
+
   return (
     <article className="ai-chat-message ai-chat-message-ai">
       <div className="ai-chat-plan-preview">
@@ -313,19 +325,30 @@ function PlanPreviewCard({
           <span>{planDraft.dailyTasks.length} 天</span>
         </div>
 
-        <ol className="ai-chat-plan-list">
-          {planDraft.dailyTasks.map((task) => (
-            <li key={task.dayNumber}>
-              <div>
-                <strong>
-                  Day {task.dayNumber}: {task.title}
-                </strong>
-                <span>{task.completionStandard}</span>
-              </div>
-              <em>{task.estimatedTime}</em>
-            </li>
-          ))}
-        </ol>
+        {planDraft.dailyTasks.length > 0 ? (
+          <ol className="ai-chat-plan-list">
+            {planDraft.dailyTasks.map((task) => (
+              <li key={task.dayNumber}>
+                <div>
+                  <strong>
+                    Day {task.dayNumber}: {stripDayPrefix(task.title)}
+                  </strong>
+                  <span>{task.completionStandard}</span>
+                </div>
+                <em>{task.estimatedTime}</em>
+                <button
+                  type="button"
+                  disabled={isImported || isGenerating}
+                  onClick={() => onDeleteTask(task.dayNumber)}
+                >
+                  删除
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="ai-chat-plan-empty">暂无预览任务。</p>
+        )}
 
         <div className="ai-chat-plan-actions">
           <button
@@ -338,7 +361,7 @@ function PlanPreviewCard({
           <button
             className="ai-chat-plan-import"
             type="button"
-            disabled={isImported || isGenerating}
+            disabled={!canImport}
             onClick={onImportPlan}
           >
             {isImported ? "已导入" : "确认导入"}
@@ -514,6 +537,27 @@ function isPositiveConfirmation(text) {
 
 function isNegativeConfirmation(text) {
   return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
+}
+
+function removePreviewTaskByDayNumber(planDraft, dayNumber) {
+  if (!planDraft) return planDraft;
+
+  const dailyTasks = planDraft.dailyTasks
+    .filter((task) => task.dayNumber !== dayNumber)
+    .map((task, index) => ({
+      ...task,
+      dayNumber: index + 1,
+      title: stripDayPrefix(task.title)
+    }));
+
+  return {
+    ...planDraft,
+    dailyTasks
+  };
+}
+
+function stripDayPrefix(title) {
+  return String(title).replace(/^day\s*\d+\s*[:：.-]?\s*/i, "").trim();
 }
 
 function appendPlanFeedback(currentConstraints, feedback) {
