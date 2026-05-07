@@ -124,7 +124,7 @@ export function AIChatPlanner({ onConfirmImport }) {
           ...currentMessages,
           createChatMessage(
             "ai",
-            `生成规划失败：${error.message || "请稍后再试"}`
+            getPlanGenerationErrorMessage(error)
           )
         ]);
       }
@@ -173,8 +173,9 @@ export function AIChatPlanner({ onConfirmImport }) {
           </article>
         ))}
 
-        {phase === PHASE.PREVIEW && planDraft ? (
+        {(phase === PHASE.PREVIEW || phase === PHASE.EDITING) && planDraft ? (
           <PlanPreviewCard
+            isEditing={phase === PHASE.EDITING}
             isImported={isImported}
             planDraft={planDraft}
             onContinueEditing={continueEditing}
@@ -245,6 +246,7 @@ export function AIChatPlanner({ onConfirmImport }) {
 }
 
 function PlanPreviewCard({
+  isEditing,
   isImported,
   planDraft,
   onContinueEditing,
@@ -278,10 +280,10 @@ function PlanPreviewCard({
         <div className="ai-chat-plan-actions">
           <button
             type="button"
-            disabled={isImported}
+            disabled={isImported || isEditing}
             onClick={onContinueEditing}
           >
-            不满意，继续补充
+            {isEditing ? "正在补充" : "不满意，继续补充"}
           </button>
           <button
             className="ai-chat-plan-import"
@@ -454,6 +456,19 @@ function isPositiveConfirmation(text) {
 
 function isNegativeConfirmation(text) {
   return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
+}
+
+function getPlanGenerationErrorMessage(error) {
+  const message = error?.message || "";
+
+  if (
+    message.includes("Failed to generate a valid plan") ||
+    message.includes("estimatedTime")
+  ) {
+    return "生成规划时格式有点乱，我已经重新放宽了校验。请再点一次开始生成。";
+  }
+
+  return `生成规划失败：${message || "请稍后再试"}`;
 }
 
 function buildGeneratePlanForm(state) {

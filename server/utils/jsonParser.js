@@ -1,7 +1,8 @@
 const HEALTH_DISCLAIMER =
   "本计划仅作一般习惯规划参考，不构成医疗、营养或健康诊断建议。如有疾病、特殊身体情况或明显不适，请咨询专业医生或营养师。";
 
-const TIME_PATTERN = /^(\d+\s?min|\d+分钟)$/i;
+const TIME_PATTERN =
+  /^(约|大约)?\s*\d+(\s*[-~到至]\s*\d+)?\s*(min|mins|minute|minutes|分钟|分|小时|h|hr|hrs)\s*(左右)?$/i;
 
 export function parsePlanJson(rawContent, input, isHealthPlan) {
   const parsed = JSON.parse(extractJsonText(rawContent));
@@ -93,7 +94,7 @@ function normalizeDailyTasks(value, duration) {
     );
 
     if (!TIME_PATTERN.test(estimatedTime)) {
-      throw new Error("estimatedTime must look like 30min, 30 min, or 30分钟.");
+      throw new Error("estimatedTime must be a reasonable time string.");
     }
 
     return {
