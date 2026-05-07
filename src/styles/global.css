@@ -1512,6 +1512,17 @@ button:disabled:hover {
   word-break: break-word;
 }
 
+.ai-chat-options {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 0;
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.5;
+  list-style: none;
+}
+
 .ai-chat-composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 76px;
