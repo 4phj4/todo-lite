@@ -10,7 +10,7 @@ const PHASE = {
   EDITING: "editing"
 };
 
-const FIELD_ORDER = ["level", "timePerDay", "constraints"];
+const FIELD_ORDER = ["level", "timePerDay", "durationDays", "constraints"];
 
 const FIELD_OPTIONS = {
   level: [
@@ -25,6 +25,12 @@ const FIELD_OPTIONS = {
     "1小时以上，可以安排更完整的任务",
     "其他，我自己补充说明"
   ],
+  durationDays: [
+    "7天",
+    "15天",
+    "30天",
+    "其他，我自己填写天数"
+  ],
   constraints: [
     "没有特别限制",
     "希望任务轻一点，容易坚持",
@@ -37,6 +43,7 @@ const FIELD_LABELS = {
   goal: "目标",
   level: "基础",
   timePerDay: "每日时间",
+  durationDays: "计划天数",
   constraints: "限制条件"
 };
 
@@ -52,6 +59,7 @@ const INITIAL_CONVERSATION_STATE = {
   goal: "",
   level: "",
   timePerDay: "",
+  durationDays: "",
   constraints: ""
 };
 
@@ -440,9 +448,16 @@ function getNextPrompt(state, phase) {
     };
   }
 
+  if (!state.durationDays) {
+    return {
+      text: "你愿意为这个计划投入多少天？",
+      options: FIELD_OPTIONS.durationDays
+    };
+  }
+
   if (!state.constraints) {
     return {
-      text: `好的，每天时间是：${state.timePerDay}。有没有其他限制或偏好？`,
+      text: `好的，计划周期是：${state.durationDays}。有没有其他限制或偏好？`,
       options: FIELD_OPTIONS.constraints
     };
   }
@@ -466,6 +481,7 @@ function buildConfirmationText(state) {
     `目标：${state.goal}`,
     `基础：${state.level}`,
     `每日时间：${state.timePerDay}`,
+    `计划天数：${state.durationDays}`,
     `限制条件：${state.constraints}`,
     "",
     "要开始生成规划吗？"
@@ -540,11 +556,22 @@ function buildGeneratePlanForm(state) {
   return {
     title: state.goal,
     goalType: inferGoalType(state.goal),
-    durationDays: "7",
+    durationDays: normalizeDurationDays(state.durationDays),
     currentLevel: state.level,
     dailyTime: state.timePerDay,
     constraints: state.constraints
   };
+}
+
+function normalizeDurationDays(value) {
+  const match = String(value).match(/\d+/);
+  const duration = match ? Number.parseInt(match[0], 10) : 7;
+
+  if (!Number.isInteger(duration)) {
+    return "7";
+  }
+
+  return String(Math.min(Math.max(duration, 1), 60));
 }
 
 function inferGoalType(goal) {
