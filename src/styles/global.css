@@ -1651,14 +1651,38 @@ button:disabled:hover {
 
 .ai-chat-plan-list button {
   min-height: 28px;
-  border: 1px solid #f1c7c3;
+  border: 1px solid #cfd7e3;
   border-radius: 8px;
-  background: #fff7f6;
-  color: #b42318;
+  background: #ffffff;
+  color: #344054;
   cursor: pointer;
   padding: 0 9px;
   font-size: 12px;
   font-weight: 700;
+}
+
+.ai-chat-plan-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ai-chat-plan-delete-button {
+  border-color: #f1c7c3 !important;
+  background: #fff7f6 !important;
+  color: #b42318 !important;
+}
+
+.ai-chat-plan-title-input {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid #b7c8db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2937;
+  padding: 0 9px;
+  font: inherit;
 }
 
 .ai-chat-plan-list button:disabled {

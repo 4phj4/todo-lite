@@ -230,6 +230,7 @@ export function AIChatPlanner({ onConfirmImport }) {
             onContinueEditing={continueEditing}
             onDeleteTask={deletePreviewTask}
             onImportPlan={importPlan}
+            onRenameTask={renamePreviewTask}
           />
         ) : null}
       </div>
@@ -268,6 +269,14 @@ export function AIChatPlanner({ onConfirmImport }) {
 
     setPlanDraft((currentDraft) =>
       removePreviewTaskByDayNumber(currentDraft, dayNumber)
+    );
+  }
+
+  function renamePreviewTask(dayNumber, title) {
+    if (!planDraft || isImported || phase === PHASE.GENERATING) return;
+
+    setPlanDraft((currentDraft) =>
+      renamePreviewTaskByDayNumber(currentDraft, dayNumber, title)
     );
   }
 
@@ -310,9 +319,43 @@ function PlanPreviewCard({
   planDraft,
   onContinueEditing,
   onDeleteTask,
-  onImportPlan
+  onImportPlan,
+  onRenameTask
 }) {
   const canImport = !isImported && !isGenerating && planDraft.dailyTasks.length > 0;
+  const [editingDayNumber, setEditingDayNumber] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+
+  function startEditingTask(task) {
+    if (isImported || isGenerating) return;
+
+    setEditingDayNumber(task.dayNumber);
+    setEditingTitle(stripDayPrefix(task.title));
+  }
+
+  function cancelEditingTask() {
+    setEditingDayNumber(null);
+    setEditingTitle("");
+  }
+
+  function saveEditingTask() {
+    const nextTitle = editingTitle.trim();
+    if (!editingDayNumber || !nextTitle) return;
+
+    onRenameTask(editingDayNumber, nextTitle);
+    cancelEditingTask();
+  }
+
+  function handleTitleInputKeyDown(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveEditingTask();
+    }
+
+    if (event.key === "Escape") {
+      cancelEditingTask();
+    }
+  }
 
   return (
     <article className="ai-chat-message ai-chat-message-ai">
@@ -330,19 +373,57 @@ function PlanPreviewCard({
             {planDraft.dailyTasks.map((task) => (
               <li key={task.dayNumber}>
                 <div>
-                  <strong>
-                    Day {task.dayNumber}: {stripDayPrefix(task.title)}
-                  </strong>
+                  {editingDayNumber === task.dayNumber ? (
+                    <input
+                      className="ai-chat-plan-title-input"
+                      type="text"
+                      value={editingTitle}
+                      aria-label={`编辑 Day ${task.dayNumber} 任务标题`}
+                      onChange={(event) => setEditingTitle(event.target.value)}
+                      onKeyDown={handleTitleInputKeyDown}
+                    />
+                  ) : (
+                    <strong>
+                      Day {task.dayNumber}: {stripDayPrefix(task.title)}
+                    </strong>
+                  )}
                   <span>{task.completionStandard}</span>
                 </div>
                 <em>{task.estimatedTime}</em>
-                <button
-                  type="button"
-                  disabled={isImported || isGenerating}
-                  onClick={() => onDeleteTask(task.dayNumber)}
-                >
-                  删除
-                </button>
+                <div className="ai-chat-plan-task-actions">
+                  {editingDayNumber === task.dayNumber ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!editingTitle.trim()}
+                        onClick={saveEditingTask}
+                      >
+                        保存
+                      </button>
+                      <button type="button" onClick={cancelEditingTask}>
+                        取消
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isImported || isGenerating}
+                        onClick={() => startEditingTask(task)}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        className="ai-chat-plan-delete-button"
+                        type="button"
+                        disabled={isImported || isGenerating}
+                        onClick={() => onDeleteTask(task.dayNumber)}
+                      >
+                        删除
+                      </button>
+                    </>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
@@ -553,6 +634,23 @@ function removePreviewTaskByDayNumber(planDraft, dayNumber) {
   return {
     ...planDraft,
     dailyTasks
+  };
+}
+
+function renamePreviewTaskByDayNumber(planDraft, dayNumber, title) {
+  const trimmedTitle = title.trim();
+  if (!planDraft || !trimmedTitle) return planDraft;
+
+  return {
+    ...planDraft,
+    dailyTasks: planDraft.dailyTasks.map((task) =>
+      task.dayNumber === dayNumber
+        ? {
+            ...task,
+            title: trimmedTitle
+          }
+        : task
+    )
   };
 }
 
