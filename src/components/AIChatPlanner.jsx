@@ -63,7 +63,7 @@ const INITIAL_CONVERSATION_STATE = {
   constraints: ""
 };
 
-export function AIChatPlanner({ onConfirmImport }) {
+export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
   const [phase, setPhase] = useState(PHASE.GREETING);
   const [conversationState, setConversationState] = useState(
     INITIAL_CONVERSATION_STATE
@@ -309,6 +309,7 @@ export function AIChatPlanner({ onConfirmImport }) {
         `已导入 ${result.importedTaskCount} 个任务到目标：${result.goalTitle}。`
       )
     ]);
+    onImportSuccess?.(result);
   }
 }
 

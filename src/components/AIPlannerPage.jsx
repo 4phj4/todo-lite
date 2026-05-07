@@ -1,6 +1,10 @@
 import { AIChatPlanner } from "./AIChatPlanner.jsx";
 
-export function AIPlannerPage({ onBackToGoals, onConfirmImport }) {
+export function AIPlannerPage({
+  onBackToGoals,
+  onConfirmImport,
+  onImportSuccess
+}) {
   return (
     <main className="ai-planner-page" aria-labelledby="ai-planner-title">
       <section className="ai-planner-header">
@@ -18,7 +22,10 @@ export function AIPlannerPage({ onBackToGoals, onConfirmImport }) {
       </section>
 
       <section className="ai-planner-content">
-        <AIChatPlanner onConfirmImport={onConfirmImport} />
+        <AIChatPlanner
+          onConfirmImport={onConfirmImport}
+          onImportSuccess={onImportSuccess}
+        />
       </section>
     </main>
   );
