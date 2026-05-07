@@ -285,7 +285,6 @@ export default function App() {
       ) : currentGoalsPage === GOALS_PAGE.AI_PLANNER ? (
         <AIPlannerPage
           onBackToGoals={() => setCurrentGoalsPage(GOALS_PAGE.BOARD)}
-          onConfirmImport={importAIPlan}
         />
       ) : (
         <GoalBoard
