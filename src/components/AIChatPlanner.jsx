@@ -9,6 +9,36 @@ const PHASE = {
   EDITING: "editing"
 };
 
+const FIELD_ORDER = ["level", "timePerDay", "constraints"];
+
+const FIELD_OPTIONS = {
+  level: [
+    "完全小白，刚准备开始",
+    "有一点基础，了解过一些概念",
+    "以前学过相关知识，想系统推进",
+    "其他，我自己补充说明"
+  ],
+  timePerDay: [
+    "15-30分钟，适合轻量推进",
+    "30-60分钟，适合稳定学习",
+    "1小时以上，可以安排更完整的任务",
+    "其他，我自己补充说明"
+  ],
+  constraints: [
+    "没有特别限制",
+    "希望任务轻一点，容易坚持",
+    "有明确限制，我补充说明",
+    "其他，我自己补充说明"
+  ]
+};
+
+const FIELD_LABELS = {
+  goal: "目标",
+  level: "基础",
+  timePerDay: "每日时间",
+  constraints: "限制条件"
+};
+
 const INITIAL_MESSAGES = [
   {
     id: "msg_initial_ai",
@@ -29,6 +59,7 @@ export function AIChatPlanner() {
   const [conversationState, setConversationState] = useState(
     INITIAL_CONVERSATION_STATE
   );
+  const [pendingCustomField, setPendingCustomField] = useState(null);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [draftMessage, setDraftMessage] = useState("");
 
@@ -38,25 +69,21 @@ export function AIChatPlanner() {
     const text = draftMessage.trim();
     if (!text) return;
 
-    const userMessage = {
-      id: createMessageId("user"),
-      role: "user",
-      text
-    };
-    const nextState = collectConversationState(
-      conversationState,
+    const userMessage = createChatMessage("user", text);
+    const result = processUserInput({
+      state: conversationState,
       phase,
+      pendingCustomField,
       text
-    );
-    const nextPhase = getNextPhase(nextState);
-    const aiMessage = buildAIMessage(nextState, nextPhase);
+    });
 
-    setConversationState(nextState);
-    setPhase(nextPhase);
+    setConversationState(result.state);
+    setPhase(result.phase);
+    setPendingCustomField(result.pendingCustomField);
     setMessages((currentMessages) => [
       ...currentMessages,
       userMessage,
-      aiMessage
+      result.aiMessage
     ]);
     setDraftMessage("");
   }
@@ -73,8 +100,8 @@ export function AIChatPlanner() {
               <p>{message.text}</p>
               {message.options?.length > 0 ? (
                 <ul className="ai-chat-options">
-                  {message.options.map((option) => (
-                    <li key={option}>{option}</li>
+                  {message.options.map((option, index) => (
+                    <li key={option}>{`${index + 1}. ${option}`}</li>
                   ))}
                 </ul>
               ) : null}
@@ -97,97 +124,118 @@ export function AIChatPlanner() {
   );
 }
 
-function collectConversationState(currentState, phase, userText) {
-  if (phase === PHASE.GREETING || !currentState.goal) {
+function processUserInput({ state, phase, pendingCustomField, text }) {
+  if (pendingCustomField) {
+    return continueAfterCustomInput(state, pendingCustomField, text);
+  }
+
+  if (phase === PHASE.GREETING || !state.goal) {
+    const nextState = {
+      ...state,
+      goal: text
+    };
+
+    return buildNextResult(nextState, PHASE.COLLECTING, null);
+  }
+
+  const currentField = getCurrentMissingField(state);
+
+  if (!currentField) {
     return {
-      ...currentState,
-      goal: userText
+      state,
+      phase,
+      pendingCustomField: null,
+      aiMessage: createChatMessage(
+        "ai",
+        "如果还有补充，可以继续告诉我；如果准备好了，可以回复“是”。"
+      )
     };
   }
 
-  if (!currentState.level) {
+  const selectedOption = readSelectedOption(currentField, text);
+
+  if (selectedOption?.isCustom) {
     return {
-      ...currentState,
-      level: userText
+      state,
+      phase: PHASE.COLLECTING,
+      pendingCustomField: currentField,
+      aiMessage: createChatMessage(
+        "ai",
+        `好的，请直接描述你的${FIELD_LABELS[currentField]}实际情况。`
+      )
     };
   }
 
-  if (!currentState.timePerDay) {
-    return {
-      ...currentState,
-      timePerDay: userText
-    };
-  }
+  const nextState = {
+    ...state,
+    [currentField]: selectedOption?.value || text
+  };
 
-  if (!currentState.constraints) {
-    return {
-      ...currentState,
-      constraints: userText
-    };
-  }
-
-  return currentState;
+  return buildNextResult(nextState, getNextPhase(nextState), null);
 }
 
-function getNextPhase(state) {
-  if (!state.goal || !state.level || !state.timePerDay || !state.constraints) {
-    return PHASE.COLLECTING;
-  }
+function continueAfterCustomInput(state, field, text) {
+  const nextState = {
+    ...state,
+    [field]: text
+  };
 
-  return PHASE.CONFIRMATION;
+  return buildNextResult(nextState, getNextPhase(nextState), null);
 }
 
-function buildAIMessage(state, phase) {
-  const nextQuestion = getNextQuestion(state, phase);
+function buildNextResult(state, phase, pendingCustomField) {
+  const aiMessage = buildAIMessage(state, phase);
 
   return {
-    id: createMessageId("ai"),
-    role: "ai",
-    text: nextQuestion.text,
-    options: nextQuestion.options
+    state,
+    phase,
+    pendingCustomField,
+    aiMessage
   };
 }
 
-function getNextQuestion(state, phase) {
+function getCurrentMissingField(state) {
+  return FIELD_ORDER.find((field) => !state[field]);
+}
+
+function getNextPhase(state) {
+  return getCurrentMissingField(state) ? PHASE.COLLECTING : PHASE.CONFIRMATION;
+}
+
+function buildAIMessage(state, phase) {
+  const nextPrompt = getNextPrompt(state, phase);
+
+  return createChatMessage("ai", nextPrompt.text, nextPrompt.options);
+}
+
+function getNextPrompt(state, phase) {
   if (!state.level) {
     return {
       text: `我先记下：${state.goal}。你现在大概处于什么基础？`,
-      options: [
-        "1. 完全小白，刚准备开始",
-        "2. 有一点基础，了解过一些概念",
-        "3. 以前学过相关知识，想系统推进"
-      ]
+      options: FIELD_OPTIONS.level
     };
   }
 
   if (!state.timePerDay) {
     return {
-      text: "你每天大概能投入多少时间？",
-      options: [
-        "1. 15-30分钟，适合轻量推进",
-        "2. 30-60分钟，适合稳定学习",
-        "3. 1小时以上，可以安排更完整的任务"
-      ]
+      text: `了解，你的基础是：${state.level}。你每天大概能投入多少时间？`,
+      options: FIELD_OPTIONS.timePerDay
     };
   }
 
   if (!state.constraints) {
     return {
-      text: "有没有其他限制或偏好？比如不要太难、只在晚上做、希望更适合新手。",
-      options: [
-        "1. 没有特别限制",
-        "2. 希望任务轻一点，容易坚持",
-        "3. 有明确限制，我补充说明"
-      ]
+      text: `好的，每天时间是：${state.timePerDay}。有没有其他限制或偏好？`,
+      options: FIELD_OPTIONS.constraints
     };
   }
 
   if (phase === PHASE.CONFIRMATION) {
     return {
-      text: "我已经了解了你的目标、基础、每日时间和限制条件。要开始生成规划吗？",
+      text: buildConfirmationText(state),
       options: [
-        "1. 是，开始生成规划",
-        "2. 否，我还想继续补充"
+        "是，开始生成规划",
+        "否，我还想继续补充"
       ]
     };
   }
@@ -195,6 +243,47 @@ function getNextQuestion(state, phase) {
   return {
     text: "我会继续根据你的补充完善规划信息。",
     options: []
+  };
+}
+
+function buildConfirmationText(state) {
+  return [
+    "我已经了解这些信息：",
+    `目标：${state.goal}`,
+    `基础：${state.level}`,
+    `每日时间：${state.timePerDay}`,
+    `限制条件：${state.constraints}`,
+    "",
+    "要开始生成规划吗？"
+  ].join("\n");
+}
+
+function readSelectedOption(field, text) {
+  const selectedIndex = Number.parseInt(text, 10);
+
+  if (!Number.isInteger(selectedIndex)) {
+    return null;
+  }
+
+  const options = FIELD_OPTIONS[field];
+  const option = options[selectedIndex - 1];
+
+  if (!option) {
+    return null;
+  }
+
+  return {
+    value: option,
+    isCustom: selectedIndex === 4
+  };
+}
+
+function createChatMessage(role, text, options = []) {
+  return {
+    id: createMessageId(role),
+    role,
+    text,
+    options
   };
 }
 
