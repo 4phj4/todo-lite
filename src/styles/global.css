@@ -1551,6 +1551,12 @@ button:disabled:hover {
   font-weight: 700;
 }
 
+.ai-chat-composer input:disabled,
+.ai-chat-composer button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .ai-planner-content .ai-plan-panel {
   border-top: 0;
   border: 1px solid #d9dee5;

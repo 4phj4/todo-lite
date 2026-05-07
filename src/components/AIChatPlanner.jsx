@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { generateAIPlan } from "../services/aiPlanApi.js";
 
 const PHASE = {
   GREETING: "greeting",
@@ -62,15 +63,23 @@ export function AIChatPlanner() {
   const [pendingCustomField, setPendingCustomField] = useState(null);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [draftMessage, setDraftMessage] = useState("");
+  const [planDraft, setPlanDraft] = useState(null);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const text = draftMessage.trim();
-    if (!text) return;
+    if (!text || phase === PHASE.GENERATING) return;
 
     const userMessage = createChatMessage("user", text);
-    const result = processUserInput({
+    setDraftMessage("");
+
+    if (phase === PHASE.CONFIRMATION) {
+      await handleConfirmationInput(text, userMessage);
+      return;
+    }
+
+    const result = processCollectingInput({
       state: conversationState,
       phase,
       pendingCustomField,
@@ -85,7 +94,60 @@ export function AIChatPlanner() {
       userMessage,
       result.aiMessage
     ]);
-    setDraftMessage("");
+  }
+
+  async function handleConfirmationInput(text, userMessage) {
+    if (isPositiveConfirmation(text)) {
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        userMessage,
+        createChatMessage("ai", "好的，我开始生成规划。")
+      ]);
+      setPhase(PHASE.GENERATING);
+
+      try {
+        const generatedPlan = await generateAIPlan(
+          buildGeneratePlanForm(conversationState)
+        );
+        setPlanDraft(generatedPlan);
+        setPhase(PHASE.PREVIEW);
+        setMessages((currentMessages) => [
+          ...currentMessages,
+          createChatMessage("ai", "规划已生成，请查看下方任务预览。")
+        ]);
+      } catch (error) {
+        setPlanDraft(null);
+        setPhase(PHASE.CONFIRMATION);
+        setMessages((currentMessages) => [
+          ...currentMessages,
+          createChatMessage(
+            "ai",
+            `生成规划失败：${error.message || "请稍后再试"}`
+          )
+        ]);
+      }
+
+      return;
+    }
+
+    if (isNegativeConfirmation(text)) {
+      setPhase(PHASE.EDITING);
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        userMessage,
+        createChatMessage(
+          "ai",
+          "好的，你可以继续补充你的目标、基础、时间或限制条件。"
+        )
+      ]);
+      return;
+    }
+
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      userMessage,
+      createChatMessage("ai", "请回复 1/是 开始生成，或 2/否 继续补充。")
+    ]);
   }
 
   return (
@@ -108,23 +170,34 @@ export function AIChatPlanner() {
             </div>
           </article>
         ))}
+
+        {phase === PHASE.PREVIEW && planDraft ? (
+          <article className="ai-chat-message ai-chat-message-ai">
+            <div className="ai-chat-bubble">
+              <p>任务预览将在下一步接入。当前已暂存 {planDraft.dailyTasks.length} 天规划。</p>
+            </div>
+          </article>
+        ) : null}
       </div>
 
       <form className="ai-chat-composer" onSubmit={handleSubmit}>
         <input
           type="text"
           value={draftMessage}
-          placeholder="输入你的目标或想法"
+          placeholder={phase === PHASE.GENERATING ? "正在生成规划..." : "输入你的目标或想法"}
           aria-label="输入你的目标或想法"
+          disabled={phase === PHASE.GENERATING}
           onChange={(event) => setDraftMessage(event.target.value)}
         />
-        <button type="submit">发送</button>
+        <button type="submit" disabled={phase === PHASE.GENERATING}>
+          {phase === PHASE.GENERATING ? "生成中" : "发送"}
+        </button>
       </form>
     </section>
   );
 }
 
-function processUserInput({ state, phase, pendingCustomField, text }) {
+function processCollectingInput({ state, phase, pendingCustomField, text }) {
   if (pendingCustomField) {
     return continueAfterCustomInput(state, pendingCustomField, text);
   }
@@ -233,10 +306,7 @@ function getNextPrompt(state, phase) {
   if (phase === PHASE.CONFIRMATION) {
     return {
       text: buildConfirmationText(state),
-      options: [
-        "是，开始生成规划",
-        "否，我还想继续补充"
-      ]
+      options: ["是，开始生成规划", "否，我还想继续补充"]
     };
   }
 
@@ -276,6 +346,55 @@ function readSelectedOption(field, text) {
     value: option,
     isCustom: selectedIndex === 4
   };
+}
+
+function isPositiveConfirmation(text) {
+  return ["1", "是", "开始", "yes", "y"].includes(text.toLowerCase());
+}
+
+function isNegativeConfirmation(text) {
+  return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
+}
+
+function buildGeneratePlanForm(state) {
+  return {
+    title: state.goal,
+    goalType: inferGoalType(state.goal),
+    durationDays: "7",
+    currentLevel: state.level,
+    dailyTime: state.timePerDay,
+    constraints: state.constraints
+  };
+}
+
+function inferGoalType(goal) {
+  const normalizedGoal = goal.toLowerCase();
+
+  if (
+    normalizedGoal.includes("减肥") ||
+    normalizedGoal.includes("运动") ||
+    normalizedGoal.includes("健康")
+  ) {
+    return "Health";
+  }
+
+  if (
+    normalizedGoal.includes("写作") ||
+    normalizedGoal.includes("文章") ||
+    normalizedGoal.includes("公众号")
+  ) {
+    return "Writing";
+  }
+
+  if (
+    normalizedGoal.includes("项目") ||
+    normalizedGoal.includes("app") ||
+    normalizedGoal.includes("开发")
+  ) {
+    return "Project";
+  }
+
+  return "Learning";
 }
 
 function createChatMessage(role, text, options = []) {
