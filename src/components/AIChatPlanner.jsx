@@ -65,7 +65,7 @@ const INITIAL_CONVERSATION_STATE = {
   constraints: ""
 };
 
-export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
+export function AIChatPlanner({ onConfirmImport }) {
   const [sessionId, setSessionId] = useState(() => createSessionId());
   const [savedSessions, setSavedSessions] = useState(() =>
     normalizeSavedSessions(
@@ -247,6 +247,7 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
     setDraftMessage("");
     setPlanDraft(null);
     setIsImported(false);
+    setIsHistoryOpen(false);
   }
 
   function loadSession(session) {
@@ -266,6 +267,16 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
     setPlanDraft(session.planDraft || null);
     setIsImported(Boolean(session.isImported));
     setIsHistoryOpen(false);
+  }
+
+  function deleteSession(sessionIdToDelete) {
+    setSavedSessions((currentSessions) =>
+      currentSessions.filter((session) => session.id !== sessionIdToDelete)
+    );
+
+    if (sessionIdToDelete === sessionId) {
+      startNewSession();
+    }
   }
 
   return (
@@ -290,7 +301,17 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
                   onClick={() => loadSession(session)}
                 >
                   <span>{session.title}</span>
-                  <small>{formatSessionUpdatedAt(session.updatedAt)}</small>
+                  <small>
+                    {session.isImported ? "已导入 · " : ""}
+                    {formatSessionUpdatedAt(session.updatedAt)}
+                  </small>
+                </button>
+                <button
+                  className="ai-chat-history-delete"
+                  type="button"
+                  onClick={() => deleteSession(session.id)}
+                >
+                  删除
                 </button>
               </li>
             ))}
@@ -306,7 +327,7 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
             历史
           </button>
           <button type="button" onClick={startNewSession}>
-            重新开始
+            新建对话
           </button>
         </div>
 
@@ -421,7 +442,6 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
         `已导入 ${result.importedTaskCount} 个任务到目标：${result.goalTitle}。`
       )
     ]);
-    onImportSuccess?.(result);
   }
 }
 

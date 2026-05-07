@@ -1517,6 +1517,12 @@ button:disabled:hover {
   list-style: none;
 }
 
+.ai-chat-history-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
 .ai-chat-history-list button {
   display: grid;
   gap: 4px;
@@ -1528,6 +1534,16 @@ button:disabled:hover {
   cursor: pointer;
   padding: 10px;
   text-align: left;
+}
+
+.ai-chat-history-list .ai-chat-history-delete {
+  align-content: center;
+  width: auto;
+  border-color: #f1c7c3;
+  background: #fff7f6;
+  color: #b42318;
+  padding: 0 9px;
+  text-align: center;
 }
 
 .ai-chat-history-list button.active {
