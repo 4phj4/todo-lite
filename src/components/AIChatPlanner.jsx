@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { STORAGE_KEYS } from "../constants/storageKeys.js";
 import { generateAIPlan } from "../services/aiPlanApi.js";
+import { loadFromStorage, saveToStorage } from "../utils/storage.js";
 
 const PHASE = {
   GREETING: "greeting",
@@ -64,6 +66,13 @@ const INITIAL_CONVERSATION_STATE = {
 };
 
 export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
+  const [sessionId, setSessionId] = useState(() => createSessionId());
+  const [savedSessions, setSavedSessions] = useState(() =>
+    normalizeSavedSessions(
+      loadFromStorage(STORAGE_KEYS.AI_CHAT_SESSIONS, [])
+    )
+  );
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [phase, setPhase] = useState(PHASE.GREETING);
   const [conversationState, setConversationState] = useState(
     INITIAL_CONVERSATION_STATE
@@ -73,6 +82,38 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
   const [draftMessage, setDraftMessage] = useState("");
   const [planDraft, setPlanDraft] = useState(null);
   const [isImported, setIsImported] = useState(false);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.AI_CHAT_SESSIONS, savedSessions);
+  }, [savedSessions]);
+
+  useEffect(() => {
+    if (!shouldSaveCurrentSession(conversationState, messages, planDraft)) {
+      return;
+    }
+
+    const nextSession = buildSessionSnapshot({
+      sessionId,
+      phase,
+      conversationState,
+      pendingCustomField,
+      messages,
+      planDraft,
+      isImported
+    });
+
+    setSavedSessions((currentSessions) =>
+      upsertSession(currentSessions, nextSession)
+    );
+  }, [
+    conversationState,
+    isImported,
+    messages,
+    pendingCustomField,
+    phase,
+    planDraft,
+    sessionId
+  ]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -197,9 +238,79 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
     }
   }
 
+  function startNewSession() {
+    setSessionId(createSessionId());
+    setPhase(PHASE.GREETING);
+    setConversationState(INITIAL_CONVERSATION_STATE);
+    setPendingCustomField(null);
+    setMessages(INITIAL_MESSAGES);
+    setDraftMessage("");
+    setPlanDraft(null);
+    setIsImported(false);
+  }
+
+  function loadSession(session) {
+    setSessionId(session.id);
+    setPhase(session.phase || PHASE.GREETING);
+    setConversationState({
+      ...INITIAL_CONVERSATION_STATE,
+      ...session.conversationState
+    });
+    setPendingCustomField(session.pendingCustomField || null);
+    setMessages(
+      Array.isArray(session.messages) && session.messages.length > 0
+        ? session.messages
+        : INITIAL_MESSAGES
+    );
+    setDraftMessage("");
+    setPlanDraft(session.planDraft || null);
+    setIsImported(Boolean(session.isImported));
+    setIsHistoryOpen(false);
+  }
+
   return (
-    <section className="ai-chat-planner" aria-label="AI chat planner">
-      <div className="ai-chat-thread">
+    <section
+      className={`ai-chat-shell ${isHistoryOpen ? "ai-chat-shell-open" : ""}`}
+      aria-label="AI chat planner"
+    >
+      <aside className="ai-chat-history" aria-label="AI planning history">
+        <div className="ai-chat-history-header">
+          <h3>历史对话</h3>
+          <button type="button" onClick={() => setIsHistoryOpen(false)}>
+            关闭
+          </button>
+        </div>
+        {savedSessions.length > 0 ? (
+          <ul className="ai-chat-history-list">
+            {savedSessions.map((session) => (
+              <li key={session.id}>
+                <button
+                  className={session.id === sessionId ? "active" : ""}
+                  type="button"
+                  onClick={() => loadSession(session)}
+                >
+                  <span>{session.title}</span>
+                  <small>{formatSessionUpdatedAt(session.updatedAt)}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ai-chat-history-empty">暂无历史对话。</p>
+        )}
+      </aside>
+
+      <div className="ai-chat-planner">
+        <div className="ai-chat-toolbar">
+          <button type="button" onClick={() => setIsHistoryOpen(true)}>
+            历史
+          </button>
+          <button type="button" onClick={startNewSession}>
+            重新开始
+          </button>
+        </div>
+
+        <div className="ai-chat-thread">
         {messages.map((message) => (
           <article
             className={`ai-chat-message ai-chat-message-${message.role}`}
@@ -248,6 +359,7 @@ export function AIChatPlanner({ onConfirmImport, onImportSuccess }) {
           {phase === PHASE.GENERATING ? "生成中" : "发送"}
         </button>
       </form>
+      </div>
     </section>
   );
 
@@ -621,6 +733,90 @@ function isNegativeConfirmation(text) {
   return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
 }
 
+function shouldSaveCurrentSession(conversationState, messages, planDraft) {
+  return Boolean(
+    conversationState.goal ||
+      planDraft ||
+      messages.some((message) => message.role === "user")
+  );
+}
+
+function buildSessionSnapshot({
+  sessionId,
+  phase,
+  conversationState,
+  pendingCustomField,
+  messages,
+  planDraft,
+  isImported
+}) {
+  return {
+    id: sessionId,
+    title: getSessionTitle(conversationState),
+    updatedAt: new Date().toISOString(),
+    phase,
+    conversationState,
+    pendingCustomField,
+    messages,
+    planDraft,
+    isImported
+  };
+}
+
+function upsertSession(sessions, nextSession) {
+  return [nextSession, ...sessions.filter((session) => session.id !== nextSession.id)]
+    .sort((left, right) => new Date(right.updatedAt) - new Date(left.updatedAt))
+    .slice(0, 30);
+}
+
+function normalizeSavedSessions(value) {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter((session) => session && typeof session === "object" && session.id)
+    .map((session) => ({
+      id: session.id,
+      title: session.title || getSessionTitle(session.conversationState || {}),
+      updatedAt: session.updatedAt || new Date(0).toISOString(),
+      phase: session.phase || PHASE.GREETING,
+      conversationState: {
+        ...INITIAL_CONVERSATION_STATE,
+        ...session.conversationState
+      },
+      pendingCustomField: session.pendingCustomField || null,
+      messages:
+        Array.isArray(session.messages) && session.messages.length > 0
+          ? session.messages
+          : INITIAL_MESSAGES,
+      planDraft: session.planDraft || null,
+      isImported: Boolean(session.isImported)
+    }))
+    .sort((left, right) => new Date(right.updatedAt) - new Date(left.updatedAt));
+}
+
+function getSessionTitle(conversationState) {
+  return conversationState?.goal?.trim() || "未命名目标";
+}
+
+function formatSessionUpdatedAt(value) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hour = String(date.getHours()).padStart(2, "0");
+  const minute = String(date.getMinutes()).padStart(2, "0");
+
+  return `${month}/${day} ${hour}:${minute}`;
+}
+
+function createSessionId() {
+  return `ai_session_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+}
+
 function removePreviewTaskByDayNumber(planDraft, dayNumber) {
   if (!planDraft) return planDraft;
 
@@ -689,7 +885,7 @@ function getPlanGenerationErrorMessage(error) {
     message.includes("Failed to generate a valid plan") ||
     message.includes("estimatedTime")
   ) {
-    return "生成规划时格式有点乱，我已经重新放宽了校验。请再点一次开始生成。";
+    return "这次规划生成失败了，可能是 AI 返回内容不完整。请再试一次。";
   }
 
   return `生成规划失败：${message || "请稍后再试"}`;
