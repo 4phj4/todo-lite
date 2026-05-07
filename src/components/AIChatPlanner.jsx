@@ -55,7 +55,7 @@ const INITIAL_CONVERSATION_STATE = {
   constraints: ""
 };
 
-export function AIChatPlanner() {
+export function AIChatPlanner({ onConfirmImport }) {
   const [phase, setPhase] = useState(PHASE.GREETING);
   const [conversationState, setConversationState] = useState(
     INITIAL_CONVERSATION_STATE
@@ -64,6 +64,7 @@ export function AIChatPlanner() {
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [draftMessage, setDraftMessage] = useState("");
   const [planDraft, setPlanDraft] = useState(null);
+  const [isImported, setIsImported] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -110,6 +111,7 @@ export function AIChatPlanner() {
           buildGeneratePlanForm(conversationState)
         );
         setPlanDraft(generatedPlan);
+        setIsImported(false);
         setPhase(PHASE.PREVIEW);
         setMessages((currentMessages) => [
           ...currentMessages,
@@ -172,11 +174,12 @@ export function AIChatPlanner() {
         ))}
 
         {phase === PHASE.PREVIEW && planDraft ? (
-          <article className="ai-chat-message ai-chat-message-ai">
-            <div className="ai-chat-bubble">
-              <p>任务预览将在下一步接入。当前已暂存 {planDraft.dailyTasks.length} 天规划。</p>
-            </div>
-          </article>
+          <PlanPreviewCard
+            isImported={isImported}
+            planDraft={planDraft}
+            onContinueEditing={continueEditing}
+            onImportPlan={importPlan}
+          />
         ) : null}
       </div>
 
@@ -194,6 +197,103 @@ export function AIChatPlanner() {
         </button>
       </form>
     </section>
+  );
+
+  function continueEditing() {
+    if (isImported) return;
+
+    setPhase(PHASE.EDITING);
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      createChatMessage(
+        "ai",
+        "好的，你可以继续补充你不满意的地方。下一步我会根据补充内容调整规划。"
+      )
+    ]);
+  }
+
+  function importPlan() {
+    if (!planDraft || isImported) return;
+
+    if (!onConfirmImport) {
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        createChatMessage("ai", "导入功能暂时不可用。")
+      ]);
+      return;
+    }
+
+    const result = onConfirmImport(planDraft);
+
+    if (!result) {
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        createChatMessage("ai", "导入失败，请稍后再试。")
+      ]);
+      return;
+    }
+
+    setIsImported(true);
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      createChatMessage(
+        "ai",
+        `已导入 ${result.importedTaskCount} 个任务到目标：${result.goalTitle}。`
+      )
+    ]);
+  }
+}
+
+function PlanPreviewCard({
+  isImported,
+  planDraft,
+  onContinueEditing,
+  onImportPlan
+}) {
+  return (
+    <article className="ai-chat-message ai-chat-message-ai">
+      <div className="ai-chat-plan-preview">
+        <div className="ai-chat-plan-header">
+          <div>
+            <h3>任务预览</h3>
+            <p>{planDraft.overallExplanation}</p>
+          </div>
+          <span>{planDraft.dailyTasks.length} 天</span>
+        </div>
+
+        <ol className="ai-chat-plan-list">
+          {planDraft.dailyTasks.map((task) => (
+            <li key={task.dayNumber}>
+              <div>
+                <strong>
+                  Day {task.dayNumber}: {task.title}
+                </strong>
+                <span>{task.completionStandard}</span>
+              </div>
+              <em>{task.estimatedTime}</em>
+            </li>
+          ))}
+        </ol>
+
+        <div className="ai-chat-plan-actions">
+          <button
+            type="button"
+            disabled={isImported}
+            onClick={onContinueEditing}
+          >
+            不满意，继续补充
+          </button>
+          <button
+            className="ai-chat-plan-import"
+            type="button"
+            disabled={isImported}
+            onClick={onImportPlan}
+          >
+            {isImported ? "已导入" : "确认导入"}
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 

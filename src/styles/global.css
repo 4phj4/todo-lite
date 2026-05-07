@@ -1557,6 +1557,125 @@ button:disabled:hover {
   opacity: 0.72;
 }
 
+.ai-chat-plan-preview {
+  display: grid;
+  gap: 12px;
+  width: min(680px, 92%);
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.ai-chat-plan-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-chat-plan-header h3 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.ai-chat-plan-header p {
+  margin: 4px 0 0;
+  color: #667085;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ai-chat-plan-header span {
+  border-radius: 8px;
+  background: #e8f0f8;
+  color: #344054;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ai-chat-plan-list {
+  display: grid;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-chat-plan-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  border-top: 1px solid #e4e7ec;
+  padding-top: 8px;
+}
+
+.ai-chat-plan-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ai-chat-plan-list strong,
+.ai-chat-plan-list span {
+  display: block;
+}
+
+.ai-chat-plan-list strong {
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ai-chat-plan-list span {
+  margin-top: 3px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ai-chat-plan-list em {
+  color: #667085;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.ai-chat-plan-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid #e4e7ec;
+  padding-top: 12px;
+}
+
+.ai-chat-plan-actions button {
+  min-height: 36px;
+  border: 1px solid #cfd7e3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.ai-chat-plan-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.ai-chat-plan-import {
+  border-color: #b7c8db !important;
+  background: #e8f0f8 !important;
+}
+
 .ai-planner-content .ai-plan-panel {
   border-top: 0;
   border: 1px solid #d9dee5;
@@ -1721,6 +1840,7 @@ button:disabled:hover {
 
   .goal-input,
   .ai-chat-composer,
+  .ai-chat-plan-list li,
   .ai-plan-form,
   .ai-plan-summary,
   .ai-plan-draft-grid,
