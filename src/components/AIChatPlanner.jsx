@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STORAGE_KEYS } from "../constants/storageKeys.js";
 import { generateAIPlan, generateChatNext } from "../services/aiPlanApi.js";
 import { loadFromStorage, saveToStorage } from "../utils/storage.js";
@@ -48,6 +48,7 @@ export function AIChatPlanner({ onConfirmImport }) {
   const [chatSummary, setChatSummary] = useState("");
   const [turnCount, setTurnCount] = useState(0);
   const [isChatLoading, setIsChatLoading] = useState(false);
+  const messageAnimationTokenRef = useRef(0);
 
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.AI_CHAT_SESSIONS, savedSessions);
@@ -170,10 +171,21 @@ export function AIChatPlanner({ onConfirmImport }) {
     const nextGoal = conversationState.goal || text;
     const nextTurnCount = turnCount + 1;
     const nextMessages = [...messages, userMessage];
+    const aiMessageId = createMessageId("ai");
+    const animationToken = startMessageAnimation(messageAnimationTokenRef);
 
     setIsChatLoading(true);
     setPhase(PHASE.COLLECTING);
-    setMessages(nextMessages);
+    setMessages([
+      ...nextMessages,
+      {
+        id: aiMessageId,
+        role: "ai",
+        text: "正在思考...",
+        options: [],
+        isStreaming: true
+      }
+    ]);
     setConversationState((currentState) => ({
       ...currentState,
       goal: nextGoal
@@ -187,6 +199,11 @@ export function AIChatPlanner({ onConfirmImport }) {
         summary: chatSummary,
         turnCount: nextTurnCount
       });
+
+      if (messageAnimationTokenRef.current !== animationToken) {
+        return;
+      }
+
       const nextCollectedInfo = Array.isArray(chatNext.collectedInfo)
         ? chatNext.collectedInfo
         : [];
@@ -203,16 +220,28 @@ export function AIChatPlanner({ onConfirmImport }) {
         })
       );
       setPhase(chatNext.isReadyToPlan ? PHASE.CONFIRMATION : PHASE.COLLECTING);
-      setMessages([
-        ...nextMessages,
-        createChatMessage("ai", chatNext.reply, chatNext.options || [])
-      ]);
+      await revealAIMessage({
+        messageId: aiMessageId,
+        reply: chatNext.reply,
+        options: chatNext.options || [],
+        animationToken,
+        tokenRef: messageAnimationTokenRef,
+        setMessages
+      });
     } catch (error) {
+      if (messageAnimationTokenRef.current !== animationToken) {
+        return;
+      }
+
       setPhase(PHASE.COLLECTING);
-      setMessages([
-        ...nextMessages,
-        createChatMessage("ai", getChatNextErrorMessage(error))
-      ]);
+      await revealAIMessage({
+        messageId: aiMessageId,
+        reply: getChatNextErrorMessage(error),
+        options: [],
+        animationToken,
+        tokenRef: messageAnimationTokenRef,
+        setMessages
+      });
     } finally {
       setIsChatLoading(false);
     }
@@ -251,6 +280,7 @@ export function AIChatPlanner({ onConfirmImport }) {
   }
 
   function startNewSession() {
+    stopMessageAnimation(messageAnimationTokenRef);
     setSessionId(createSessionId());
     setPhase(PHASE.GREETING);
     setConversationState(INITIAL_CONVERSATION_STATE);
@@ -266,6 +296,7 @@ export function AIChatPlanner({ onConfirmImport }) {
   }
 
   function loadSession(session) {
+    stopMessageAnimation(messageAnimationTokenRef);
     setSessionId(session.id);
     setPhase(session.phase || PHASE.GREETING);
     setConversationState({
@@ -615,6 +646,83 @@ function PlanPreviewCard({
       </div>
     </article>
   );
+}
+
+function startMessageAnimation(tokenRef) {
+  tokenRef.current += 1;
+
+  return tokenRef.current;
+}
+
+function stopMessageAnimation(tokenRef) {
+  tokenRef.current += 1;
+}
+
+async function revealAIMessage({
+  messageId,
+  reply,
+  options,
+  animationToken,
+  tokenRef,
+  setMessages
+}) {
+  const chunks = splitReplyIntoChunks(reply);
+  let displayedText = "";
+
+  updateMessageById(setMessages, messageId, {
+    text: "",
+    options: [],
+    isStreaming: true
+  });
+
+  for (const chunk of chunks) {
+    if (tokenRef.current !== animationToken) return;
+
+    displayedText = displayedText ? `${displayedText} ${chunk}` : chunk;
+    updateMessageById(setMessages, messageId, {
+      text: displayedText,
+      options: [],
+      isStreaming: true
+    });
+
+    await wait(420);
+  }
+
+  if (tokenRef.current !== animationToken) return;
+
+  updateMessageById(setMessages, messageId, {
+    text: displayedText || String(reply || "").trim(),
+    options,
+    isStreaming: false
+  });
+}
+
+function updateMessageById(setMessages, messageId, patch) {
+  setMessages((currentMessages) =>
+    currentMessages.map((message) =>
+      message.id === messageId
+        ? {
+            ...message,
+            ...patch
+          }
+        : message
+    )
+  );
+}
+
+function splitReplyIntoChunks(value) {
+  const text = String(value || "").trim();
+  if (!text) return [];
+
+  const chunks = text.match(/[^。！？!?；;\n]+[。！？!?；;]?/g);
+
+  return chunks?.map((chunk) => chunk.trim()).filter(Boolean) || [text];
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, milliseconds);
+  });
 }
 
 function isPositiveConfirmation(text) {
