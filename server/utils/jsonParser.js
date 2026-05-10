@@ -6,6 +6,11 @@ export function parsePlanJson(rawContent, input, isHealthPlan) {
   return normalizeAndValidatePlan(parsed, input, isHealthPlan);
 }
 
+export function parseChatNextJson(rawContent) {
+  const parsed = JSON.parse(extractJsonText(rawContent));
+  return normalizeChatNext(parsed);
+}
+
 export function normalizeAndValidatePlan(plan, input, isHealthPlan) {
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
     throw new Error("AI plan must be a JSON object.");
@@ -41,6 +46,47 @@ export function normalizeAndValidatePlan(plan, input, isHealthPlan) {
       : riskReminders,
     healthDisclaimer: isHealthPlan ? HEALTH_DISCLAIMER : null
   };
+}
+
+function normalizeChatNext(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("AI chat response must be a JSON object.");
+  }
+
+  return {
+    reply: requireString(value.reply, "reply"),
+    options: normalizeOptionalStringList(value.options, "options", 4),
+    collectedInfo: normalizeCollectedInfo(value.collectedInfo),
+    summary: requireString(value.summary, "summary"),
+    missingInfo: normalizeOptionalStringList(
+      value.missingInfo,
+      "missingInfo",
+      12
+    ),
+    isReadyToPlan: Boolean(value.isReadyToPlan)
+  };
+}
+
+function normalizeCollectedInfo(value) {
+  if (!Array.isArray(value)) {
+    throw new Error("collectedInfo must be an array.");
+  }
+
+  return value.map((item, index) => ({
+    key: requireString(item?.key, `collectedInfo[${index}].key`),
+    label: requireString(item?.label, `collectedInfo[${index}].label`),
+    value: requireString(item?.value, `collectedInfo[${index}].value`)
+  }));
+}
+
+function normalizeOptionalStringList(value, fieldName, maxLength) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .slice(0, maxLength)
+    .map((item, index) => requireString(item, `${fieldName}[${index}]`));
 }
 
 function extractJsonText(rawContent) {

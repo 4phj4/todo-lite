@@ -25,3 +25,27 @@ export async function generateAIPlan(form) {
 
   return data;
 }
+
+export async function generateChatNext(context) {
+  const response = await fetch(`${API_BASE_URL}/api/ai/chat-next`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      goal: context.goal || "",
+      messages: context.messages || [],
+      collectedInfo: context.collectedInfo || [],
+      summary: context.summary || "",
+      turnCount: context.turnCount || 0
+    })
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(data?.error || "Failed to generate AI chat reply.");
+  }
+
+  return data;
+}

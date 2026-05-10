@@ -1,9 +1,13 @@
 import { env } from "../config/env.js";
 import {
+  buildChatNextUserPrompt,
+  CHAT_SYSTEM_PROMPT
+} from "../prompts/chatPrompt.js";
+import {
   buildPlanUserPrompt,
   PLAN_SYSTEM_PROMPT
 } from "../prompts/planPrompt.js";
-import { parsePlanJson } from "../utils/jsonParser.js";
+import { parseChatNextJson, parsePlanJson } from "../utils/jsonParser.js";
 
 const HEALTH_KEYWORDS = [
   "health",
@@ -33,7 +37,20 @@ export async function generatePlan(input) {
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
-      const content = await callDeepSeek(input, attempt);
+      const content = await callDeepSeekJson(
+        [
+          {
+            role: "system",
+            content: PLAN_SYSTEM_PROMPT
+          },
+          {
+            role: "user",
+            content: buildPlanUserPrompt(input)
+          }
+        ],
+        attempt,
+        0.3
+      );
       return parsePlanJson(content, input, isHealthPlan);
     } catch (error) {
       lastError = error;
@@ -46,7 +63,45 @@ export async function generatePlan(input) {
   );
 }
 
-async function callDeepSeek(input, attempt) {
+export async function generateChatNext(input) {
+  if (!env.deepseekApiKey) {
+    throw serviceError(
+      "DEEPSEEK_API_KEY is not configured on the server.",
+      503
+    );
+  }
+
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const content = await callDeepSeekJson(
+        [
+          {
+            role: "system",
+            content: CHAT_SYSTEM_PROMPT
+          },
+          {
+            role: "user",
+            content: buildChatNextUserPrompt(input)
+          }
+        ],
+        attempt,
+        0.7
+      );
+      return parseChatNextJson(content);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw serviceError(
+    `Failed to generate a valid chat reply: ${lastError?.message || "unknown error"}`,
+    502
+  );
+}
+
+async function callDeepSeekJson(messages, attempt, firstAttemptTemperature) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.deepseekTimeoutMs);
 
@@ -59,20 +114,11 @@ async function callDeepSeek(input, attempt) {
       },
       body: JSON.stringify({
         model: env.deepseekModel,
-        messages: [
-          {
-            role: "system",
-            content: PLAN_SYSTEM_PROMPT
-          },
-          {
-            role: "user",
-            content: buildPlanUserPrompt(input)
-          }
-        ],
+        messages,
         response_format: {
           type: "json_object"
         },
-        temperature: attempt === 1 ? 0.3 : 0.1
+        temperature: attempt === 1 ? firstAttemptTemperature : 0.1
       }),
       signal: controller.signal
     });
