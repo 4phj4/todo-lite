@@ -923,14 +923,35 @@ function buildGeneratePlanForm(state) {
 }
 
 function normalizeDurationDays(value) {
-  const match = String(value).match(/\d+/);
-  const duration = match ? Number.parseInt(match[0], 10) : 7;
+  const text = String(value).trim();
+  const match = text.match(/\d+/);
+  const duration = match
+    ? Number.parseInt(match[0], 10)
+    : readNaturalDurationDays(text);
 
   if (!Number.isInteger(duration)) {
     return "7";
   }
 
   return String(Math.min(Math.max(duration, 1), 60));
+}
+
+function readNaturalDurationDays(text) {
+  if (!text) return null;
+
+  if (text.includes("半个月") || text.includes("两周") || text.includes("2周")) {
+    return 14;
+  }
+
+  if (text.includes("一周") || text.includes("1周")) {
+    return 7;
+  }
+
+  if (text.includes("一个月") || text.includes("一月")) {
+    return 30;
+  }
+
+  return null;
 }
 
 function inferGoalType(goal) {
