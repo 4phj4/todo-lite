@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { STORAGE_KEYS } from "../constants/storageKeys.js";
-import { generateAIPlan } from "../services/aiPlanApi.js";
+import { generateAIPlan, generateChatNext } from "../services/aiPlanApi.js";
 import { loadFromStorage, saveToStorage } from "../utils/storage.js";
 
 const PHASE = {
@@ -82,6 +82,10 @@ export function AIChatPlanner({ onConfirmImport }) {
   const [draftMessage, setDraftMessage] = useState("");
   const [planDraft, setPlanDraft] = useState(null);
   const [isImported, setIsImported] = useState(false);
+  const [collectedInfo, setCollectedInfo] = useState([]);
+  const [chatSummary, setChatSummary] = useState("");
+  const [turnCount, setTurnCount] = useState(0);
+  const [isChatLoading, setIsChatLoading] = useState(false);
 
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.AI_CHAT_SESSIONS, savedSessions);
@@ -99,7 +103,10 @@ export function AIChatPlanner({ onConfirmImport }) {
       pendingCustomField,
       messages,
       planDraft,
-      isImported
+      isImported,
+      collectedInfo,
+      chatSummary,
+      turnCount
     });
 
     setSavedSessions((currentSessions) =>
@@ -112,14 +119,17 @@ export function AIChatPlanner({ onConfirmImport }) {
     pendingCustomField,
     phase,
     planDraft,
-    sessionId
+    sessionId,
+    collectedInfo,
+    chatSummary,
+    turnCount
   ]);
 
   async function handleSubmit(event) {
     event.preventDefault();
 
     const text = draftMessage.trim();
-    if (!text || phase === PHASE.GENERATING) return;
+    if (!text || phase === PHASE.GENERATING || isChatLoading) return;
 
     const userMessage = createChatMessage("user", text);
     setDraftMessage("");
@@ -129,26 +139,16 @@ export function AIChatPlanner({ onConfirmImport }) {
       return;
     }
 
-    if (phase === PHASE.EDITING && planDraft) {
+    if (
+      (phase === PHASE.EDITING || phase === PHASE.PREVIEW) &&
+      planDraft &&
+      !isImported
+    ) {
       await handleEditingInput(text, userMessage);
       return;
     }
 
-    const result = processCollectingInput({
-      state: conversationState,
-      phase,
-      pendingCustomField,
-      text
-    });
-
-    setConversationState(result.state);
-    setPhase(result.phase);
-    setPendingCustomField(result.pendingCustomField);
-    setMessages((currentMessages) => [
-      ...currentMessages,
-      userMessage,
-      result.aiMessage
-    ]);
+    await handleDynamicChatInput(text, userMessage);
   }
 
   async function handleConfirmationInput(text, userMessage) {
@@ -187,13 +187,13 @@ export function AIChatPlanner({ onConfirmImport }) {
     }
 
     if (isNegativeConfirmation(text)) {
-      setPhase(PHASE.EDITING);
+      setPhase(PHASE.COLLECTING);
       setMessages((currentMessages) => [
         ...currentMessages,
         userMessage,
         createChatMessage(
           "ai",
-          "好的，你可以继续补充你的目标、基础、时间或限制条件。"
+          "好的，那你继续补充就行。我会根据你补充的内容再判断还需要了解什么。"
         )
       ]);
       return;
@@ -204,6 +204,58 @@ export function AIChatPlanner({ onConfirmImport }) {
       userMessage,
       createChatMessage("ai", "请回复 1/是 开始生成，或 2/否 继续补充。")
     ]);
+  }
+
+  async function handleDynamicChatInput(text, userMessage) {
+    const nextGoal = conversationState.goal || text;
+    const nextTurnCount = turnCount + 1;
+    const nextMessages = [...messages, userMessage];
+
+    setIsChatLoading(true);
+    setPhase(PHASE.COLLECTING);
+    setMessages(nextMessages);
+    setConversationState((currentState) => ({
+      ...currentState,
+      goal: nextGoal
+    }));
+
+    try {
+      const chatNext = await generateChatNext({
+        goal: nextGoal,
+        messages: toChatApiMessages(nextMessages),
+        collectedInfo,
+        summary: chatSummary,
+        turnCount: nextTurnCount
+      });
+      const nextCollectedInfo = Array.isArray(chatNext.collectedInfo)
+        ? chatNext.collectedInfo
+        : [];
+      const nextSummary = chatNext.summary || "";
+
+      setCollectedInfo(nextCollectedInfo);
+      setChatSummary(nextSummary);
+      setTurnCount(nextTurnCount);
+      setConversationState((currentState) =>
+        buildConversationStateFromChat(currentState, {
+          goal: nextGoal,
+          collectedInfo: nextCollectedInfo,
+          summary: nextSummary
+        })
+      );
+      setPhase(chatNext.isReadyToPlan ? PHASE.CONFIRMATION : PHASE.COLLECTING);
+      setMessages([
+        ...nextMessages,
+        createChatMessage("ai", chatNext.reply, chatNext.options || [])
+      ]);
+    } catch (error) {
+      setPhase(PHASE.COLLECTING);
+      setMessages([
+        ...nextMessages,
+        createChatMessage("ai", getChatNextErrorMessage(error))
+      ]);
+    } finally {
+      setIsChatLoading(false);
+    }
   }
 
   async function handleEditingInput(text, userMessage) {
@@ -247,6 +299,10 @@ export function AIChatPlanner({ onConfirmImport }) {
     setDraftMessage("");
     setPlanDraft(null);
     setIsImported(false);
+    setCollectedInfo([]);
+    setChatSummary("");
+    setTurnCount(0);
+    setIsChatLoading(false);
     setIsHistoryOpen(false);
   }
 
@@ -266,6 +322,10 @@ export function AIChatPlanner({ onConfirmImport }) {
     setDraftMessage("");
     setPlanDraft(session.planDraft || null);
     setIsImported(Boolean(session.isImported));
+    setCollectedInfo(Array.isArray(session.collectedInfo) ? session.collectedInfo : []);
+    setChatSummary(session.chatSummary || "");
+    setTurnCount(Number.isInteger(session.turnCount) ? session.turnCount : 0);
+    setIsChatLoading(false);
     setIsHistoryOpen(false);
   }
 
@@ -371,13 +431,26 @@ export function AIChatPlanner({ onConfirmImport }) {
         <input
           type="text"
           value={draftMessage}
-          placeholder={phase === PHASE.GENERATING ? "正在生成规划..." : "输入你的目标或想法"}
+          placeholder={
+            phase === PHASE.GENERATING
+              ? "正在生成规划..."
+              : isChatLoading
+                ? "AI 正在思考..."
+                : "输入你的目标或想法"
+          }
           aria-label="输入你的目标或想法"
-          disabled={phase === PHASE.GENERATING}
+          disabled={phase === PHASE.GENERATING || isChatLoading}
           onChange={(event) => setDraftMessage(event.target.value)}
         />
-        <button type="submit" disabled={phase === PHASE.GENERATING}>
-          {phase === PHASE.GENERATING ? "生成中" : "发送"}
+        <button
+          type="submit"
+          disabled={phase === PHASE.GENERATING || isChatLoading}
+        >
+          {phase === PHASE.GENERATING
+            ? "生成中"
+            : isChatLoading
+              ? "思考中"
+              : "发送"}
         </button>
       </form>
       </div>
@@ -746,11 +819,184 @@ function readSelectedOption(field, text) {
 }
 
 function isPositiveConfirmation(text) {
-  return ["1", "是", "开始", "yes", "y"].includes(text.toLowerCase());
+  return [
+    "1",
+    "是",
+    "开始",
+    "开始生成计划",
+    "开始生成规划",
+    "是，开始生成计划",
+    "是，开始生成规划",
+    "yes",
+    "y"
+  ].includes(text.toLowerCase());
 }
 
 function isNegativeConfirmation(text) {
-  return ["2", "否", "不", "no", "n"].includes(text.toLowerCase());
+  return [
+    "2",
+    "否",
+    "不",
+    "否，我还想补充",
+    "我还想补充",
+    "no",
+    "n"
+  ].includes(text.toLowerCase());
+}
+
+function toChatApiMessages(messages) {
+  return messages.map((message) => ({
+    role: message.role,
+    text: formatMessageForChatApi(message)
+  }));
+}
+
+function formatMessageForChatApi(message) {
+  if (!message.options?.length) {
+    return message.text;
+  }
+
+  const optionsText = message.options
+    .map((option, index) => `${index + 1}. ${option}`)
+    .join("\n");
+
+  return `${message.text}\n${optionsText}`;
+}
+
+function buildConversationStateFromChat(currentState, chatState) {
+  const info = chatState.collectedInfo || [];
+  const summary = chatState.summary || "";
+  const level =
+    findCollectedValue(info, [
+      "current_level",
+      "level",
+      "current_state",
+      "current_situation",
+      "current_habit",
+      "当前",
+      "基础",
+      "情况",
+      "习惯"
+    ]) ||
+    currentState.level ||
+    truncateText(summary || "用户已通过聊天说明当前情况", 160);
+  const timePerDay =
+    findCollectedValue(info, [
+      "time_per_day",
+      "daily_time",
+      "available_time",
+      "time",
+      "weekly_time",
+      "每天",
+      "时间",
+      "可投入"
+    ]) ||
+    currentState.timePerDay ||
+    "按用户可接受节奏安排";
+  const durationValue = findDurationValue(
+    info,
+    summary,
+    currentState.durationDays
+  );
+  const constraints = buildDynamicConstraints(info, summary);
+
+  return {
+    ...currentState,
+    goal: chatState.goal || currentState.goal,
+    level: truncateText(level, 160),
+    timePerDay: truncateText(timePerDay, 40),
+    durationDays: normalizeDurationDays(durationValue || "7天"),
+    constraints
+  };
+}
+
+function findCollectedValue(collectedInfo, keys) {
+  const normalizedKeys = keys.map((key) => key.toLowerCase());
+  const item = collectedInfo.find((entry) => {
+    const key = String(entry.key || "").toLowerCase();
+    const label = String(entry.label || "").toLowerCase();
+
+    return normalizedKeys.some(
+      (targetKey) => key.includes(targetKey) || label.includes(targetKey)
+    );
+  });
+
+  return item?.value || "";
+}
+
+function findDurationValue(collectedInfo, summary, currentDuration) {
+  const specificValue = findCollectedValue(collectedInfo, [
+    "duration",
+    "duration_days",
+    "plan_duration",
+    "deadline",
+    "cycle",
+    "计划周期",
+    "计划天数",
+    "学习周期",
+    "训练周期",
+    "目标周期",
+    "投入天数",
+    "持续时间",
+    "完成时间",
+    "截止",
+    "期限"
+  ]);
+  const specificDays = readDurationDays(String(specificValue || "").trim());
+
+  if (Number.isInteger(specificDays)) {
+    return `${specificDays}天`;
+  }
+
+  return extractDurationText(summary) || currentDuration || "";
+}
+
+function extractDurationText(value) {
+  const text = String(value || "");
+  const durationPatterns = [
+    /半个月/,
+    /\d+\s*(?:个)?月/,
+    /[一两二三四五六七八九十]+\s*(?:个)?月/,
+    /\d+\s*(?:周|星期|week|weeks)/i,
+    /[一两二三四五六七八九十]+\s*(?:周|星期)/,
+    /\d+\s*(?:天|日|day|days)/i,
+    /[一两二三四五六七八九十]+\s*(?:天|日)/
+  ];
+
+  for (const pattern of durationPatterns) {
+    const match = text.match(pattern);
+
+    if (match) {
+      return match[0];
+    }
+  }
+
+  return "";
+}
+
+function buildDynamicConstraints(collectedInfo, summary) {
+  const infoText = collectedInfo
+    .map((item) => `${item.label}: ${item.value}`)
+    .join("；");
+  const constraints = [summary, infoText].filter(Boolean).join("；");
+
+  return truncateText(constraints || "无特别限制", 200);
+}
+
+function truncateText(value, maxLength) {
+  const text = String(value || "").trim();
+
+  return text.length > maxLength ? text.slice(0, maxLength) : text;
+}
+
+function getChatNextErrorMessage(error) {
+  const message = error?.message || "";
+
+  if (message.includes("DEEPSEEK_API_KEY")) {
+    return "AI 服务还没有配置好，暂时不能继续追问。";
+  }
+
+  return "这次回复生成失败了，请稍后再试一次。";
 }
 
 function shouldSaveCurrentSession(conversationState, messages, planDraft) {
@@ -768,7 +1014,10 @@ function buildSessionSnapshot({
   pendingCustomField,
   messages,
   planDraft,
-  isImported
+  isImported,
+  collectedInfo,
+  chatSummary,
+  turnCount
 }) {
   return {
     id: sessionId,
@@ -779,7 +1028,10 @@ function buildSessionSnapshot({
     pendingCustomField,
     messages,
     planDraft,
-    isImported
+    isImported,
+    collectedInfo,
+    chatSummary,
+    turnCount
   };
 }
 
@@ -809,7 +1061,12 @@ function normalizeSavedSessions(value) {
           ? session.messages
           : INITIAL_MESSAGES,
       planDraft: session.planDraft || null,
-      isImported: Boolean(session.isImported)
+      isImported: Boolean(session.isImported),
+      collectedInfo: Array.isArray(session.collectedInfo)
+        ? session.collectedInfo
+        : [],
+      chatSummary: session.chatSummary || "",
+      turnCount: Number.isInteger(session.turnCount) ? session.turnCount : 0
     }))
     .sort((left, right) => new Date(right.updatedAt) - new Date(left.updatedAt));
 }
@@ -924,10 +1181,7 @@ function buildGeneratePlanForm(state) {
 
 function normalizeDurationDays(value) {
   const text = String(value).trim();
-  const match = text.match(/\d+/);
-  const duration = match
-    ? Number.parseInt(match[0], 10)
-    : readNaturalDurationDays(text);
+  const duration = readDurationDays(text);
 
   if (!Number.isInteger(duration)) {
     return "7";
@@ -936,22 +1190,71 @@ function normalizeDurationDays(value) {
   return String(Math.min(Math.max(duration, 1), 60));
 }
 
-function readNaturalDurationDays(text) {
+function readDurationDays(text) {
   if (!text) return null;
 
-  if (text.includes("半个月") || text.includes("两周") || text.includes("2周")) {
-    return 14;
+  const lowerText = text.toLowerCase();
+
+  if (text.includes("半个月")) {
+    return 15;
   }
 
-  if (text.includes("一周") || text.includes("1周")) {
-    return 7;
+  const number = readDurationNumber(text);
+
+  if (text.includes("月")) {
+    return number ? number * 30 : null;
   }
 
-  if (text.includes("一个月") || text.includes("一月")) {
-    return 30;
+  if (text.includes("周") || lowerText.includes("week")) {
+    return number ? number * 7 : null;
   }
 
-  return null;
+  if (text.includes("天") || lowerText.includes("day")) {
+    return number;
+  }
+
+  if (hasDailyTimeUnit(text)) {
+    return null;
+  }
+
+  return number;
+}
+
+function hasDailyTimeUnit(text) {
+  const lowerText = text.toLowerCase();
+
+  return (
+    text.includes("小时") ||
+    text.includes("分钟") ||
+    lowerText.includes("hour") ||
+    lowerText.includes("hr") ||
+    lowerText.includes("min")
+  );
+}
+
+function readDurationNumber(text) {
+  const digitMatch = text.match(/\d+/);
+
+  if (digitMatch) {
+    return Number.parseInt(digitMatch[0], 10);
+  }
+
+  const chineseNumberMap = {
+    一: 1,
+    两: 2,
+    二: 2,
+    三: 3,
+    四: 4,
+    五: 5,
+    六: 6,
+    七: 7,
+    八: 8,
+    九: 9,
+    十: 10
+  };
+  const chineseMatch = text.match(/[一两二三四五六七八九十]/);
+
+  return chineseMatch ? chineseNumberMap[chineseMatch[0]] : null;
 }
 
 function inferGoalType(goal) {

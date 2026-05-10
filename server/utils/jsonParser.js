@@ -6,6 +6,16 @@ export function parsePlanJson(rawContent, input, isHealthPlan) {
   return normalizeAndValidatePlan(parsed, input, isHealthPlan);
 }
 
+export function parseDailyTasksChunkJson(rawContent, startDay, endDay) {
+  const parsed = JSON.parse(extractJsonText(rawContent));
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Daily task chunk must be a JSON object.");
+  }
+
+  return normalizeDailyTasksRange(parsed.dailyTasks, startDay, endDay);
+}
+
 export function parseChatNextJson(rawContent) {
   const parsed = JSON.parse(extractJsonText(rawContent));
   return normalizeChatNext(parsed);
@@ -140,6 +150,38 @@ function normalizeDailyTasks(value, duration) {
       dayNumber,
       title: requireString(task.title, `dailyTasks[${index}].title`),
       estimatedTime,
+      completionStandard: requireString(
+        task.completionStandard,
+        `dailyTasks[${index}].completionStandard`
+      )
+    };
+  });
+}
+
+function normalizeDailyTasksRange(value, startDay, endDay) {
+  const expectedLength = endDay - startDay + 1;
+
+  if (!Array.isArray(value) || value.length !== expectedLength) {
+    throw new Error("dailyTasks chunk length must equal requested range.");
+  }
+
+  return value.map((task, index) => {
+    const dayNumber = readPositiveInteger(
+      task.dayNumber,
+      `dailyTasks[${index}].dayNumber`
+    );
+
+    if (dayNumber !== startDay + index) {
+      throw new Error("dailyTasks chunk dayNumber must match requested range.");
+    }
+
+    return {
+      dayNumber,
+      title: requireString(task.title, `dailyTasks[${index}].title`),
+      estimatedTime: requireString(
+        task.estimatedTime,
+        `dailyTasks[${index}].estimatedTime`
+      ),
       completionStandard: requireString(
         task.completionStandard,
         `dailyTasks[${index}].completionStandard`

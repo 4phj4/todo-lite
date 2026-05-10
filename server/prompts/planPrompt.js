@@ -49,6 +49,35 @@ export const PLAN_SYSTEM_PROMPT = `
 - 如果不涉及健康，healthDisclaimer 必须为 null。
 `.trim();
 
+export const DAILY_TASKS_CHUNK_SYSTEM_PROMPT = `
+你是一位目标拆解专家。
+
+你的任务是只生成指定日期范围内的每日任务 JSON。
+
+必须遵守：
+1. 只输出严格 JSON。
+2. 不要输出 markdown。
+3. 不要输出 JSON 之外的解释。
+4. 不要新增字段。
+5. dailyTasks 数量必须等于指定日期范围。
+6. dayNumber 必须从 startDay 连续递增到 endDay。
+7. 每天只生成 1 个核心任务。
+8. title 和 completionStandard 必须简短、具体、可执行。
+9. estimatedTime 必须符合用户每天可投入时间。
+
+必须返回：
+{
+  "dailyTasks": [
+    {
+      "dayNumber": 1,
+      "title": "string",
+      "estimatedTime": "30分钟",
+      "completionStandard": "string"
+    }
+  ]
+}
+`.trim();
+
 export function buildPlanUserPrompt(input) {
   return `
 请按系统要求生成目标拆解 JSON。
@@ -60,5 +89,25 @@ export function buildPlanUserPrompt(input) {
 用户基础：${input.level}
 每天可投入时间：${input.timePerDay}
 限制条件：${input.constraints || "无"}
+`.trim();
+}
+
+export function buildDailyTasksChunkUserPrompt(input, startDay, endDay) {
+  return `
+请只生成第 ${startDay} 天到第 ${endDay} 天的 dailyTasks JSON。
+
+输入信息：
+目标：${input.goal}
+目标类型：${input.goalType}
+完整周期：${input.duration}天
+当前片段：第 ${startDay} 天到第 ${endDay} 天
+用户基础：${input.level}
+每天可投入时间：${input.timePerDay}
+限制条件：${input.constraints || "无"}
+
+要求：
+- 只返回 dailyTasks。
+- dayNumber 必须从 ${startDay} 连续到 ${endDay}。
+- 不要返回 overallExplanation、weeklyFocus、notes、riskReminders、healthDisclaimer。
 `.trim();
 }
