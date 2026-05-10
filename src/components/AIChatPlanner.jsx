@@ -12,43 +12,6 @@ const PHASE = {
   EDITING: "editing"
 };
 
-const FIELD_ORDER = ["level", "timePerDay", "durationDays", "constraints"];
-
-const FIELD_OPTIONS = {
-  level: [
-    "完全小白，刚准备开始",
-    "有一点基础，了解过一些概念",
-    "以前学过相关知识，想系统推进",
-    "其他，我自己补充说明"
-  ],
-  timePerDay: [
-    "15-30分钟，适合轻量推进",
-    "30-60分钟，适合稳定学习",
-    "1小时以上，可以安排更完整的任务",
-    "其他，我自己补充说明"
-  ],
-  durationDays: [
-    "7天",
-    "15天",
-    "30天",
-    "其他，我自己填写天数"
-  ],
-  constraints: [
-    "没有特别限制",
-    "希望任务轻一点，容易坚持",
-    "有明确限制，我补充说明",
-    "其他，我自己补充说明"
-  ]
-};
-
-const FIELD_LABELS = {
-  goal: "目标",
-  level: "基础",
-  timePerDay: "每日时间",
-  durationDays: "计划天数",
-  constraints: "限制条件"
-};
-
 const INITIAL_MESSAGES = [
   {
     id: "msg_initial_ai",
@@ -77,7 +40,6 @@ export function AIChatPlanner({ onConfirmImport }) {
   const [conversationState, setConversationState] = useState(
     INITIAL_CONVERSATION_STATE
   );
-  const [pendingCustomField, setPendingCustomField] = useState(null);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [draftMessage, setDraftMessage] = useState("");
   const [planDraft, setPlanDraft] = useState(null);
@@ -100,7 +62,6 @@ export function AIChatPlanner({ onConfirmImport }) {
       sessionId,
       phase,
       conversationState,
-      pendingCustomField,
       messages,
       planDraft,
       isImported,
@@ -116,7 +77,6 @@ export function AIChatPlanner({ onConfirmImport }) {
     conversationState,
     isImported,
     messages,
-    pendingCustomField,
     phase,
     planDraft,
     sessionId,
@@ -294,7 +254,6 @@ export function AIChatPlanner({ onConfirmImport }) {
     setSessionId(createSessionId());
     setPhase(PHASE.GREETING);
     setConversationState(INITIAL_CONVERSATION_STATE);
-    setPendingCustomField(null);
     setMessages(INITIAL_MESSAGES);
     setDraftMessage("");
     setPlanDraft(null);
@@ -313,7 +272,6 @@ export function AIChatPlanner({ onConfirmImport }) {
       ...INITIAL_CONVERSATION_STATE,
       ...session.conversationState
     });
-    setPendingCustomField(session.pendingCustomField || null);
     setMessages(
       Array.isArray(session.messages) && session.messages.length > 0
         ? session.messages
@@ -659,165 +617,6 @@ function PlanPreviewCard({
   );
 }
 
-function processCollectingInput({ state, phase, pendingCustomField, text }) {
-  if (pendingCustomField) {
-    return continueAfterCustomInput(state, pendingCustomField, text);
-  }
-
-  if (phase === PHASE.GREETING || !state.goal) {
-    const nextState = {
-      ...state,
-      goal: text
-    };
-
-    return buildNextResult(nextState, PHASE.COLLECTING, null);
-  }
-
-  const currentField = getCurrentMissingField(state);
-
-  if (!currentField) {
-    return {
-      state,
-      phase,
-      pendingCustomField: null,
-      aiMessage: createChatMessage(
-        "ai",
-        "如果还有补充，可以继续告诉我；如果准备好了，可以回复“是”。"
-      )
-    };
-  }
-
-  const selectedOption = readSelectedOption(currentField, text);
-
-  if (selectedOption?.isCustom) {
-    return {
-      state,
-      phase: PHASE.COLLECTING,
-      pendingCustomField: currentField,
-      aiMessage: createChatMessage(
-        "ai",
-        `好的，请直接描述你的${FIELD_LABELS[currentField]}实际情况。`
-      )
-    };
-  }
-
-  const nextState = {
-    ...state,
-    [currentField]: selectedOption?.value || text
-  };
-
-  return buildNextResult(nextState, getNextPhase(nextState), null);
-}
-
-function continueAfterCustomInput(state, field, text) {
-  const nextState = {
-    ...state,
-    [field]: text
-  };
-
-  return buildNextResult(nextState, getNextPhase(nextState), null);
-}
-
-function buildNextResult(state, phase, pendingCustomField) {
-  const aiMessage = buildAIMessage(state, phase);
-
-  return {
-    state,
-    phase,
-    pendingCustomField,
-    aiMessage
-  };
-}
-
-function getCurrentMissingField(state) {
-  return FIELD_ORDER.find((field) => !state[field]);
-}
-
-function getNextPhase(state) {
-  return getCurrentMissingField(state) ? PHASE.COLLECTING : PHASE.CONFIRMATION;
-}
-
-function buildAIMessage(state, phase) {
-  const nextPrompt = getNextPrompt(state, phase);
-
-  return createChatMessage("ai", nextPrompt.text, nextPrompt.options);
-}
-
-function getNextPrompt(state, phase) {
-  if (!state.level) {
-    return {
-      text: `我先记下：${state.goal}。你现在大概处于什么基础？`,
-      options: FIELD_OPTIONS.level
-    };
-  }
-
-  if (!state.timePerDay) {
-    return {
-      text: `了解，你的基础是：${state.level}。你每天大概能投入多少时间？`,
-      options: FIELD_OPTIONS.timePerDay
-    };
-  }
-
-  if (!state.durationDays) {
-    return {
-      text: "你愿意为这个计划投入多少天？",
-      options: FIELD_OPTIONS.durationDays
-    };
-  }
-
-  if (!state.constraints) {
-    return {
-      text: `好的，计划周期是：${state.durationDays}。有没有其他限制或偏好？`,
-      options: FIELD_OPTIONS.constraints
-    };
-  }
-
-  if (phase === PHASE.CONFIRMATION) {
-    return {
-      text: buildConfirmationText(state),
-      options: ["是，开始生成规划", "否，我还想继续补充"]
-    };
-  }
-
-  return {
-    text: "我会继续根据你的补充完善规划信息。",
-    options: []
-  };
-}
-
-function buildConfirmationText(state) {
-  return [
-    "我已经了解这些信息：",
-    `目标：${state.goal}`,
-    `基础：${state.level}`,
-    `每日时间：${state.timePerDay}`,
-    `计划天数：${state.durationDays}`,
-    `限制条件：${state.constraints}`,
-    "",
-    "要开始生成规划吗？"
-  ].join("\n");
-}
-
-function readSelectedOption(field, text) {
-  const selectedIndex = Number.parseInt(text, 10);
-
-  if (!Number.isInteger(selectedIndex)) {
-    return null;
-  }
-
-  const options = FIELD_OPTIONS[field];
-  const option = options[selectedIndex - 1];
-
-  if (!option) {
-    return null;
-  }
-
-  return {
-    value: option,
-    isCustom: selectedIndex === 4
-  };
-}
-
 function isPositiveConfirmation(text) {
   return [
     "1",
@@ -1011,7 +810,6 @@ function buildSessionSnapshot({
   sessionId,
   phase,
   conversationState,
-  pendingCustomField,
   messages,
   planDraft,
   isImported,
@@ -1025,7 +823,6 @@ function buildSessionSnapshot({
     updatedAt: new Date().toISOString(),
     phase,
     conversationState,
-    pendingCustomField,
     messages,
     planDraft,
     isImported,
@@ -1055,7 +852,6 @@ function normalizeSavedSessions(value) {
         ...INITIAL_CONVERSATION_STATE,
         ...session.conversationState
       },
-      pendingCustomField: session.pendingCustomField || null,
       messages:
         Array.isArray(session.messages) && session.messages.length > 0
           ? session.messages
