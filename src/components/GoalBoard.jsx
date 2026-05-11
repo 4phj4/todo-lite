@@ -31,11 +31,11 @@ export function GoalBoard({
   return (
     <main className="goal-page" aria-labelledby="goal-page-title">
       <section className="goal-page-toolbar">
-        <div>
-          <p className="workspace-label">Long-term planning</p>
-          <h2 id="goal-page-title">Goals</h2>
-        </div>
-        <div className="goal-toolbar-actions">
+        <div className="goal-page-heading">
+          <div>
+            <p className="workspace-label">Long-term planning</p>
+            <h2 id="goal-page-title">Goals</h2>
+          </div>
           <button
             className="open-ai-planner-button"
             type="button"
@@ -43,8 +43,8 @@ export function GoalBoard({
           >
             前往AI规划—&gt;
           </button>
-          <GoalInput onAddGoal={onAddGoal} />
         </div>
+        <GoalInput onAddGoal={onAddGoal} />
       </section>
 
       <section className="goal-board" aria-label="Goal board">

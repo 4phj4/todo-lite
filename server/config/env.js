@@ -9,7 +9,7 @@ export const env = {
   deepseekBaseUrl: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com",
   deepseekModel: process.env.DEEPSEEK_MODEL || "deepseek-chat",
   deepseekTimeoutMs: Number.parseInt(
-    process.env.DEEPSEEK_TIMEOUT_MS || "10000",
+    process.env.DEEPSEEK_TIMEOUT_MS || "30000",
     10
   )
 };
